@@ -17,7 +17,9 @@ case "$QMS_URL_PREFIX" in
   *[!A-Za-z0-9_/-]*) echo "QMS_URL_PREFIX may only contain letters, digits, _, - and /" >&2; exit 1 ;;
 esac
 TLS=/usr/local/apache2/tls
-LE=/etc/letsencrypt/live/$QMS_DOMAIN
+# The certificate folder: the domain's own name, unless QMS_TLS_NAME names another lineage (for
+# example a wildcard certificate issued outside the stack and mounted from the host).
+LE=/etc/letsencrypt/live/${QMS_TLS_NAME:-$QMS_DOMAIN}
 RENDERED=/usr/local/apache2/conf/extra/qms.conf
 mkdir -p "$TLS" "$(dirname "$RENDERED")"
 

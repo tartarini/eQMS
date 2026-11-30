@@ -12,12 +12,14 @@
 # the "pre-deploy" backup first (see docs/deployment.md) - migrations are not reversed.
 - name: Deploy SAMD_QMS
   hosts: qms
-  become: true
-  become_user: "{{ deploy_user }}"
   gather_facts: false
   serial: 1
 
   vars:
+    # Connect as the deploy user, which owns /opt/samd_qms and is in the docker group. Its login
+    # key is admin_ssh_keys (provision.yml). No sudo is needed, and the admin account may not be
+    # allowed to become the deploy user.
+    ansible_user: "{{ deploy_user }}"
     compose: "docker compose --project-directory {{ qms_dir }} -f {{ qms_dir }}/compose.prod.yaml"
 
   pre_tasks:
@@ -109,8 +111,10 @@
       register: running
       changed_when: false
 
+    # Runs in a container from the image being deployed (just pulled), not the running one, so the
+    # backup uses the same PostgreSQL client version as the release. The entrypoint is bypassed.
     - name: Back up before changing anything
-      ansible.builtin.command: "{{ compose }} exec -T app /app/deploy/scripts/backup.sh pre-deploy"
+      ansible.builtin.command: "{{ compose }} run --rm --no-deps --entrypoint /app/deploy/scripts/backup.sh app pre-deploy"
       when: "'app' in running.stdout_lines"
       changed_when: true
 
