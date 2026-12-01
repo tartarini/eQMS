@@ -847,7 +847,7 @@ Infrastructure is code; the full procedure is in [deployment.md](deployment.md).
 | `deploy/apache/` | Apache configuration and start-up script: HTTPS, security headers, blocks `/media/` and the public `/admin/`, proxies to the app |
 | `deploy/gunicorn.conf.py` | Workers, threads, timeouts (180 s for technical files) |
 | `deploy/scripts/backup.sh`, `restore.sh` | Checksummed backups with the latest audit hash; restore with verification and empty-target guard |
-| `deploy/ansible/` | `provision.yml` (server), `deploy.yml` (release), `restore-test.yml` (IQ-08) |
+| `deploy/ansible/` | `provision.yml` (server), `deploy.yml` (release), `restore-test.yml` (IQ-08); `site.example/` is the template for the site folder, which holds each server's real settings and secrets |
 | `.github/workflows/ci.yml` | Tests on PostgreSQL, `run_oq` artifact, infra lint, image build, smoke test, scan, push to GHCR |
 | `Makefile` | `make help` lists every shortcut |
 

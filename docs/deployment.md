@@ -8,7 +8,12 @@ Everything needed to build, run, provision, deploy and back it up is code in thi
 | Development (your laptop) | Docker Compose: app with live reload, PostgreSQL 16, Mailpit mail catcher | `compose.yaml`, `deploy/env/dev.env` |
 | Staging and production (one Linux server each) | Docker Compose: Apache (HTTPS), certbot (Let's Encrypt), app (gunicorn), scheduler, PostgreSQL 16 | `deploy/compose.prod.yaml`, `deploy/apache/` |
 | Server set-up and releases | Ansible over SSH | `deploy/ansible/` |
+| Site settings and secrets for each server | Inventory, `group_vars/`, `host_vars/` and the encrypted vault, in the site folder outside this repository | `../samd_shef_configuration` (template: `deploy/ansible/site.example/`) |
 | Build, test, OQ evidence, image | GitHub Actions → GitHub Container Registry | `.github/workflows/ci.yml` |
+
+Which guide to read: for a new server, [Deploying on a Linux VM](deploy-linux-vm.md). For everyday
+development and releases, [Developing and releasing](developing-and-releasing.md). This page is the
+reference for the running stack. The [documentation index](README.md) lists every guide.
 
 ```mermaid
 flowchart LR
@@ -120,17 +125,25 @@ developing locally and releasing to staging and production, see
 ### First-time set-up
 
 ```bash
-cd deploy/ansible
-cp inventory.example.ini inventory.ini            # set your server names
+# From the repository root. The site folder holds this server's settings and secrets and is not
+# part of the repository: keep it in a private git repository or in a backup.
+cp -r deploy/ansible/site.example ../samd_shef_configuration
+cd ../samd_shef_configuration
+$EDITOR inventory.ini            # set your server names
 $EDITOR group_vars/qms/vars.yml                   # domain, emails, image, SSO client ids, admin_ssh_keys
 cp vault.example.yml group_vars/qms/vault.yml     # secrets
 $EDITOR group_vars/qms/vault.yml
 echo 'a long random passphrase' > ~/.samd_qms_vault_pass && chmod 600 ~/.samd_qms_vault_pass
 ansible-vault encrypt group_vars/qms/vault.yml    # commit only the encrypted file
-cd ../..
+cd -                                              # back to the repository root
 make provision ENV=staging
 make deploy ENV=staging VERSION=1.0.0
 ```
+
+The site folder is `../samd_shef_configuration`, beside the repository by default, and every Ansible path in
+this guide (`inventory.ini`, `group_vars/`, `host_vars/`) is relative to it. To keep it elsewhere,
+set `QMS_SITE_DIR` for each `make` command, for example
+`QMS_SITE_DIR=~/qms-site make deploy ENV=staging VERSION=1.0.0`.
 
 `provision.yml` installs Docker from Docker's repository, configures log rotation, creates the
 deploy user (SSH keys only) and directories, hardens SSH (no passwords, no root login), enables
@@ -156,7 +169,7 @@ scripts/remote.sh -e production manage create_qms_admin <username> --email <addr
 ### Working on the server day to day
 
 `scripts/remote.sh` wraps the routine SSH work. It finds the server in
-`deploy/ansible/inventory.ini` (first host under `[staging]` or `[production]`) and logs in as
+`inventory.ini` in the site folder (first host under `[staging]` or `[production]`) and logs in as
 the deploy user (`qmsdeploy`), so your SSH key must be in `admin_ssh_keys`. Staging is the
 default; add `-e production` for production, which asks you to type the host name before any
 command that can change data.
@@ -330,7 +343,7 @@ For a host you run for SAMD_QMS alone, the site can sit under a path instead of 
 domain. Set the path for that server in a host variables file, named after the inventory entry:
 
 ```yaml
-# deploy/ansible/host_vars/vht.shef.ac.uk.yml   (not secret; commit it if you like)
+# ../samd_shef_configuration/host_vars/vht.shef.ac.uk.yml   (not secret; in the site folder, not the repository)
 qms_url_prefix: "/qms"
 ```
 
@@ -369,14 +382,18 @@ Admin logins appear in the audit trail like any other.
 
 ### Who may sign on production
 
-Electronic signatures need a verified identity (finding F6). On production,
-`qms_signer_sso_providers` (default `microsoft,google`) and `qms_signer_email_domains` (default:
-`qms_sso_allowed_domains`) in `group_vars/production/vars.yml` restrict signing to accounts
-connected to one of those providers with a verified email address at one of those domains.
+Electronic signatures need a verified identity (finding F6). On production, two settings restrict
+signing to accounts connected to one of the listed providers, with a verified email address at one
+of the listed domains:
+
+- `qms_signer_sso_providers`: set to `google` in the site folder's `group_vars/production/vars.yml`.
+- `qms_signer_email_domains`: defaults to `qms_sso_allowed_domains`.
+
 Everyone else, superusers included, is refused at the signature with a message to connect their
 organisation account under **Connected accounts**. Staging and development leave both empty, so
-demo and test accounts can sign. `deploy.yml` refuses production if either is empty or a listed
-provider has no client id.
+demo and test accounts can sign. `deploy.yml` refuses production if either is empty, or if a listed
+provider has no client ID or no secret. The steps for setting up the providers are in
+[Single sign-on: step by step](single-sign-on.md).
 
 ### Monitoring
 
@@ -386,6 +403,8 @@ provider has no client id.
 - Logs: `docker compose -f compose.prod.yaml logs -f app` (or `web`, `certbot`, `scheduler`, `db`).
 
 ## Settings reference
+
+The paths below are in the site folder (`../samd_shef_configuration`), not in the repository.
 
 | Where | Setting |
 | --- | --- |

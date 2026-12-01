@@ -37,14 +37,14 @@ the address and one setting differ.
 | **A. The root of a name** (default) | `https://qms.example.org/` | The VM serves SAMD_QMS and nothing else. No path setting is needed. |
 | **B. A path on a name** | `https://qms.example.org/qms/` | You want SAMD_QMS under a path of a name your organisation already uses, such as `vht.shef.ac.uk/qms`. The root address redirects to `/qms/`. |
 
-For option B, create a host variables file before you deploy. Do this on your workstation, not on
-the server, in a terminal opened at the root of the repository (the folder that contains
-`Makefile`, `docs/` and `deploy/`). The commands use relative paths, so run them from there:
+For option B, create a host variables file in the site folder before you deploy. The site folder is
+created in [section 3.1](#31-describe-the-server). Do this on your workstation, not on the server.
+The commands use relative paths, so run them from the site folder:
 
 ```bash
-cd /path/to/SAMD_QMS            # the repository root on your workstation
-mkdir -p deploy/ansible/host_vars
-printf 'qms_url_prefix: "/qms"\n' > deploy/ansible/host_vars/qms.example.org.yml
+cd ../samd_shef_configuration             # the site folder, beside the repository
+mkdir -p host_vars
+printf 'qms_url_prefix: "/qms"\n' > host_vars/qms.example.org.yml
 ```
 
 Check that the file name matches the host name on the inventory line you write in
@@ -137,8 +137,9 @@ by hand, then follow this section and skip 3.2.
 Copy the examples and set the server name, the image and the settings:
 
 ```bash
-cd deploy/ansible
-cp inventory.example.ini inventory.ini
+# From the repository root: copy the templates to the site folder, outside the repository.
+cp -r deploy/ansible/site.example ../samd_shef_configuration
+cd ../samd_shef_configuration
 ```
 
 Edit `inventory.ini` so the production host is the public name:
@@ -175,10 +176,11 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # use for each s
 $EDITOR group_vars/qms/vault.yml
 echo 'a long random passphrase' > ~/.samd_qms_vault_pass && chmod 600 ~/.samd_qms_vault_pass
 ansible-vault encrypt group_vars/qms/vault.yml
-cd ../..
+cd -                            # back to the repository root
 ```
 
-Commit only the encrypted `vault.yml`, never the plain one, and keep a copy of the vault passphrase
+Keep the site folder in a private git repository or a backup. In it, commit only the encrypted
+`vault.yml`, never the plain one, and keep a copy of the vault passphrase
 somewhere safe. Without it, the encrypted backups cannot be decrypted.
 
 ### 3.2 Prepare the server
@@ -241,6 +243,9 @@ docker compose -f compose.prod.yaml exec app python manage.py createsuperuser
 Then follow the in-app help for setting up devices, teams and roles.
 
 ### Single sign-on callbacks
+
+For the full steps (registering the app, setting the values, checking the result), see
+[Single sign-on: step by step](single-sign-on.md).
 
 If you use single sign-on, register the callback address with each provider, using the address you
 chose in section 1. The callback must match exactly, or sign-in fails with a redirect error.
@@ -414,8 +419,8 @@ investigate if certbot reports failures for more than a day.
 | certbot log says the email address is invalid | `acme_email` is not a real mailbox. Correct it and redeploy. |
 | Site works over HTTP but not HTTPS | Port 443 is blocked, or the web container is not running: check `docker compose ... ps` and `logs web`. |
 | On Red Hat, the web container cannot read its files | SELinux is blocking them. Confirm the Compose file has `:z` on the `./apache` mounts, and that the files are in `/opt/samd_qms`. |
-| `make deploy` says a secret is a placeholder | Set the value in `group_vars/qms/vault.yml`, then encrypt it again. |
-| Option B: the root address does not redirect to `/qms/` | Check `qms_url_prefix` in `host_vars/<name>.yml` and redeploy. The redirect is written when the web container starts. |
+| `make deploy` says a secret is a placeholder | Set the value in `group_vars/qms/vault.yml` in the site folder, then encrypt it again. |
+| Option B: the root address does not redirect to `/qms/` | Check `qms_url_prefix` in the site folder's `host_vars/<name>.yml` and redeploy. The redirect is written when the web container starts. |
 | Option B: a page or the health check is 404 | The address is missing `/qms`. Use `/qms/` for pages and `/qms/healthz` for the health check. |
 | Sign-in with single sign-on fails with a redirect or callback error | The callback registered with the provider does not match section 4, character for character (option A has no `/qms`; option B has it). |
 

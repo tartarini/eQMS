@@ -20,7 +20,8 @@
 #   tunnel               Django admin through SSH at https://localhost:8443/admin/
 #   offsite-backup       copy backups off-site now (also runs nightly), then show the log
 #
-# The server is the first host under [ENV] in deploy/ansible/inventory.ini. Override with
+# The server is the first host under [ENV] in the site folder's inventory.ini (QMS_SITE_DIR,
+# default ../samd_shef_configuration). Override with
 # QMS_REMOTE_HOST, QMS_REMOTE_USER (default qmsdeploy), QMS_REMOTE_PORT (22),
 # QMS_REMOTE_DIR (/opt/samd_qms), QMS_REMOTE_DOMAIN (default: the host name).
 # On production, commands that can change data ask for confirmation (QMS_YES=1 skips it).
@@ -41,11 +42,16 @@ done
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
 
 inventory_host() {
-  local inv="$ROOT/deploy/ansible/inventory.ini"
+  local inv="${QMS_SITE_DIR:-$ROOT/../samd_shef_configuration}/inventory.ini"
   [[ -f "$inv" ]] || return 0
+  # The address is ansible_host when the line sets one (as Ansible does), else the first column.
   awk -v env="[$ENV_NAME]" '
     /^\[/ { in_env = ($1 == env); next }
-    in_env && NF && $1 !~ /^[#;]/ { print $1; exit }' "$inv"
+    in_env && NF && $1 !~ /^[#;]/ {
+      host = $1
+      for (i = 2; i <= NF; i++) if ($i ~ /^ansible_host=/) host = substr($i, 14)
+      print host; exit
+    }' "$inv"
 }
 
 HOST="${QMS_REMOTE_HOST:-$(inventory_host)}"
@@ -57,8 +63,8 @@ BACKUP_HOST_DIR="${QMS_REMOTE_BACKUPS:-/var/backups/samd_qms}"
 COMPOSE="docker compose --project-directory $DIR -f $DIR/compose.prod.yaml"
 
 need_host() {
-  [[ -n "$HOST" ]] || die "no host for '$ENV_NAME'. Copy deploy/ansible/inventory.example.ini to \
-inventory.ini and set it, or set QMS_REMOTE_HOST."
+  [[ -n "$HOST" ]] || die "no host for '$ENV_NAME'. Copy deploy/ansible/site.example to \
+../samd_shef_configuration (or QMS_SITE_DIR), set inventory.ini there, or set QMS_REMOTE_HOST."
 }
 
 # Run a command on the server. -t gives a terminal (for shells, logs and prompts).

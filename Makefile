@@ -1,7 +1,11 @@
 # Shortcuts for development and deployment. Run `make help`.
 SHELL := /bin/bash
 COMPOSE := docker compose
-ANSIBLE := cd deploy/ansible && ansible-playbook --ask-become-pass
+# Site configuration (inventory, group_vars, host_vars, vault) lives in its own folder, outside this
+# repository. Default: ../samd_shef_configuration (copy deploy/ansible/site.example there to start).
+QMS_SITE_DIR ?= $(abspath ../samd_shef_configuration)
+export QMS_SITE_DIR
+ANSIBLE := test -f "$(QMS_SITE_DIR)/inventory.ini" || { echo "No site folder at $(QMS_SITE_DIR); see docs/deployment.md"; exit 1; }; cd deploy/ansible && ansible-playbook -i "$(QMS_SITE_DIR)/inventory.ini"
 ENV ?= staging
 VERSION ?=
 
@@ -55,18 +59,18 @@ check:  ## Lint shell scripts, Compose files and Ansible playbooks
 	shellcheck deploy/scripts/*.sh scripts/*.sh
 	$(COMPOSE) -f compose.yaml config --quiet
 	cd deploy/ansible && for p in provision.yml deploy.yml restore-test.yml; do \
-	  ansible-playbook --syntax-check $$p; done
+	  ansible-playbook -i site.example/inventory.ini --syntax-check $$p; done
 
 # --- production / staging (Ansible) ------------------------------------------------
 provision:  ## Prepare a server: make provision ENV=production
-	$(ANSIBLE) provision.yml --limit $(ENV)
+	$(ANSIBLE) --ask-become-pass provision.yml --limit $(ENV)
 
 deploy:  ## Deploy a release: make deploy ENV=production VERSION=1.0.0
 	@test -n "$(VERSION)" || (echo "Set VERSION, e.g. make deploy ENV=staging VERSION=1.0.0" && exit 1)
 	$(ANSIBLE) deploy.yml --limit $(ENV) -e qms_version=$(VERSION)
 
 restore-test:  ## Restore the latest backup into a scratch database and verify it
-	$(ANSIBLE) restore-test.yml --limit $(ENV)
+	$(ANSIBLE) --ask-become-pass restore-test.yml --limit $(ENV)
 
 remote:  ## Routine work on a server: make remote ENV=production CMD="status" (see scripts/remote.sh)
 	scripts/remote.sh -e $(ENV) $(CMD)

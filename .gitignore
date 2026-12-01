@@ -8,7 +8,11 @@ staticfiles/
 oq_evidence/
 deploy/app.env
 deploy/.env
-# Commit group_vars/qms/vault.yml only when encrypted (ansible-vault)
+# Site configuration (inventory, group_vars, host_vars, vault) lives in its own folder, outside this
+# repository (default ../samd_shef_configuration). These patterns stop a copy from being committed by mistake.
+deploy/ansible/inventory.ini
+deploy/ansible/group_vars/
+deploy/ansible/host_vars/
 
 # test coverage
 .coverage

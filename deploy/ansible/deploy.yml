@@ -31,8 +31,8 @@
           - vault_postgres_password is match('^[A-Za-z0-9_-]+$')
           - "'CHANGE-ME' not in (vault_django_secret_key ~ vault_postgres_password ~ vault_smtp_password)"
         fail_msg: >-
-          Secrets are missing or still placeholders. Create group_vars/qms/vault.yml from
-          vault.example.yml and encrypt it with ansible-vault.
+          Secrets are missing or still placeholders. In the site folder, create
+          group_vars/qms/vault.yml from vault.example.yml and encrypt it with ansible-vault.
       no_log: true
 
     - name: Refuse production without off-site backups and the signer rule (F5, F6)
@@ -46,12 +46,13 @@
             | reject('in', sso_enabled_providers) | list | length == 0
         fail_msg: >-
           Production needs off-site backups (backup_offsite_method: rsync or gdrive) and the
-          signer rule (qms_signer_sso_providers, qms_signer_email_domains) with a client id set
-          for each of those providers. See group_vars/production/vars.yml.
+          signer rule (qms_signer_sso_providers, qms_signer_email_domains). Each provider in the
+          rule needs a client id (group_vars/qms/vars.yml) and a secret (group_vars/qms/vault.yml).
+          See docs/single-sign-on.md.
       vars:
         sso_enabled_csv: >-
           {% for p in ['microsoft', 'google', 'github', 'orcid', 'linkedin'] -%}
-          {% if lookup('vars', 'sso_' ~ p ~ '_client_id') %}{{ p }},{% endif %}
+          {% if lookup('vars', 'sso_' ~ p ~ '_client_id') and lookup('vars', 'vault_sso_' ~ p ~ '_secret') %}{{ p }},{% endif %}
           {%- endfor %}
         sso_enabled_providers: "{{ sso_enabled_csv | trim | split(',') | reject('equalto', '') | list }}"
       when: "'production' in group_names"

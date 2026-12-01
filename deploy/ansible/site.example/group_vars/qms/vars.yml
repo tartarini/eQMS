@@ -1,6 +1,7 @@
-# Non-secret settings for every SAMD_QMS server. Override per environment in
-# host_vars/<host>.yml or group_vars/production/, group_vars/staging/.
-# Secrets live in vault.yml (encrypted with ansible-vault): see vault.example.yml.
+# Non-secret settings for every SAMD_QMS server. This is the template: copy site.example to the
+# site folder (../samd_shef_configuration) and set the values there, not in this repository. Override per
+# environment in host_vars/<host>.yml or group_vars/production/.
+# Secrets live in group_vars/qms/vault.yml (encrypted with ansible-vault): see vault.example.yml.
 
 # --- release ---------------------------------------------------------------------
 qms_image: ghcr.io/tartarini/samd_qms         # built and pushed by CI (owner of the GitHub repo)
