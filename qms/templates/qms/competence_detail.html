@@ -1,0 +1,38 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ c.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small">Competence · {{ c.device.name|default:"all devices" }}</p>
+<h1>{{ c.ref }} {{ c.user.get_full_name|default:c.user.get_username }}: {{ c.role }}</h1>
+<p class="small muted"><span class="badge {% if c.status == 'competent' %}done{% elif c.status == 'not_competent' %}bad{% else %}warn{% endif %}">{{ c.get_status_display }}</span>
+  {% if c.next_review %}· Next review {% if c.review_overdue %}<span class="badge bad">{{ c.next_review|date:"d M Y" }}</span>{% else %}{{ c.next_review|date:"d M Y" }}{% endif %}{% endif %}</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Evidence</h2>{% if c.status == "pending" %}<a class="btn secondary" href="{% url 'qms:competence_edit' c.ref %}">Edit</a>{% endif %}
+      </div>
+      <table>
+        <tr><th style="width:35%">Education</th><td style="white-space:pre-wrap">{{ c.education|default:"—" }}</td></tr>
+        <tr><th>Training and qualifications</th><td style="white-space:pre-wrap">{{ c.qualifications|default:"—" }}</td></tr>
+        <tr><th>Experience</th><td style="white-space:pre-wrap">{{ c.experience|default:"—" }}</td></tr>
+        <tr><th>Evidence kept at</th><td>{{ c.evidence|default:"—" }}</td></tr>
+        <tr><th>Assessment</th><td style="white-space:pre-wrap">{{ c.assessment|default:"Not assessed yet." }}</td></tr>
+      </table>
+    </div>
+    {% include "qms/_audit.html" %}
+  </div>
+  <div>
+    {% if c.status == "pending" %}
+    <div class="panel">
+      <h2 style="margin-top:0">Assess <span class="badge warn">signature</span></h2>
+      <p class="small muted">QA, and not the person assessed.</p>
+      <form method="post">{% csrf_token %}{{ assess_form.as_p }}<button class="btn">Sign assessment</button></form>
+    </div>
+    {% else %}
+    <div class="panel"><p class="small">To reassess, add a new competence record for the same person and role.</p>
+      <a class="btn secondary" href="{% url 'qms:competence_create' %}">New competence record</a></div>
+    {% endif %}
+    {% include "qms/_signatures.html" %}
+  </div>
+</div>
+{% endblock %}

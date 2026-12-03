@@ -17,12 +17,21 @@ from typing import Callable, Optional
 # Group names used for role checks. Created by ``manage.py seed_qms``.
 ENGINEER = "Engineer"
 QA = "QA"
-CLINICAL_SAFETY = "Clinical Safety Officer"
-ANY_ROLE = (ENGINEER, QA, CLINICAL_SAFETY)  # working roles: they act on quality records
+CLINICAL_SAFETY = "Clinical Safety Officer"   # DCB0129: registered clinician, signs clinical risk
+# Regulatory affairs: the person responsible for regulatory compliance (EU MDR Art. 15 PRRC; for
+# UK MDR 2002 the manufacturer's regulatory lead). Signs vigilance reports and field safety notices.
+REGULATORY = "Regulatory affairs"
+# Top management (ISO 13485 5.1, 5.6; ISO 14971 4.2): closes management reviews and approves
+# quality objectives.
+TOP_MANAGEMENT = "Top management"
+# Working roles: they act on quality records.
+ANY_ROLE = (ENGINEER, QA, CLINICAL_SAFETY, REGULATORY, TOP_MANAGEMENT)
 # Administrative role: invites people and manages a device's team; no approval powers.
 DEVICE_ADMIN = "Device admin"
 ROLES = ANY_ROLE + (DEVICE_ADMIN,)            # every role a person can hold on a device
 TEAM_MANAGERS = (DEVICE_ADMIN, QA)            # may invite people and manage a device's team
+# Who may decide reportability and record reports to the regulator.
+VIGILANCE_SIGNERS = (QA, CLINICAL_SAFETY, REGULATORY)
 # Not a working role: grants access to every device's data (e.g. head of quality, auditors).
 ALL_DEVICES = "All-device access"
 # Organisation-wide administration of the application: sees every device, manages every device
@@ -41,6 +50,7 @@ INTERNAL_AUDIT = "internal_audit"          # ISO 13485 8.2.4
 MANAGEMENT_REVIEW = "management_review"    # ISO 13485 5.6
 NONCONFORMANCE = "nonconformance"          # ISO 13485 8.3
 DESIGN_CONTROL = "design_control"          # ISO 13485 7.3.3 to 7.3.5
+FIELD_SAFETY = "field_safety"              # ISO 13485 7.2.3, 8.3.3: advisory notices / FSCA
 
 RECORD_TYPES = [
     (PROBLEM_REPORT, "Problem Report"),
@@ -53,6 +63,7 @@ RECORD_TYPES = [
     (MANAGEMENT_REVIEW, "Management Review"),
     (NONCONFORMANCE, "Nonconforming Product"),
     (DESIGN_CONTROL, "Design Control"),
+    (FIELD_SAFETY, "Field Safety Notice"),
 ]
 
 REF_PREFIX = {
@@ -66,6 +77,7 @@ REF_PREFIX = {
     MANAGEMENT_REVIEW: "MR",
     NONCONFORMANCE: "NC",
     DESIGN_CONTROL: "DES",
+    FIELD_SAFETY: "FSN",
 }
 
 # Dispositions of nonconforming product (ISO 13485 8.3.2). "Pending" is not a disposition.
@@ -78,9 +90,25 @@ NC_DISPOSITIONS = [
 
 # What a design control record is (ISO 13485 7.3.3 inputs, 7.3.4 outputs, 7.3.5 reviews).
 DESIGN_ELEMENTS = [
-    ("input", "Design input"),
-    ("output", "Design output"),
-    ("review", "Design review"),
+    ("plan", "Design and development plan"),   # 7.3.2
+    ("input", "Design input"),                  # 7.3.3
+    ("output", "Design output"),                # 7.3.4
+    ("review", "Design review"),                # 7.3.5
+    ("verification", "Design verification"),    # 7.3.6
+    ("validation", "Design validation"),        # 7.3.7
+]
+
+# CAPA (ISO 13485 8.5.2 corrective, 8.5.3 preventive).
+CAPA_TYPES = [
+    ("corrective", "Corrective: an actual nonconformity"),
+    ("preventive", "Preventive: a potential nonconformity"),
+]
+
+# Result of an internal audit (8.2.4). Nonconformities must be followed up through CAPA.
+AUDIT_FINDINGS = [
+    ("none", "No findings"),
+    ("observations", "Observations only"),
+    ("nonconformities", "Nonconformities found"),
 ]
 
 # Which record fields are shown/editable for each type (besides title/description/owner).
@@ -91,14 +119,15 @@ TYPE_FIELDS = {
     ],
     COMPLAINT: [
         "source", "date_aware", "software_version", "severity", "patient_safety_impact",
-        "investigation_summary", "reportable", "reportability_rationale",
+        "investigation_summary", "no_investigation_reason", "reportable",
+        "reportability_rationale",
     ],
     INCIDENT: [
         "date_aware", "deadline_category", "software_version", "severity", "patient_safety_impact",
         "hazards", "mhra_reference", "investigation_summary", "resolution",
     ],
     CAPA: [
-        "patient_safety_impact", "hazards", "root_cause", "risk_file_updated",
+        "capa_type", "patient_safety_impact", "hazards", "root_cause", "risk_file_updated",
         "verification_evidence", "effectiveness_due", "resolution",
     ],
     CHANGE_REQUEST: [
@@ -107,11 +136,12 @@ TYPE_FIELDS = {
     ],
     PMS_ACTIVITY: ["due_date", "period_start", "period_end", "investigation_summary", "resolution"],
     INTERNAL_AUDIT: [
-        "audit_scope", "auditee", "planned_date", "investigation_summary", "verification_evidence",
-        "resolution",
+        "audit_scope", "auditee", "planned_date", "investigation_summary", "audit_findings",
+        "verification_evidence", "resolution",
     ],
     MANAGEMENT_REVIEW: [
         "planned_date", "attendees", "review_inputs", "resolution", "resource_needs",
+        "actions_raised",
     ],
     NONCONFORMANCE: [
         "software_version", "software_item", "risk_file_updated", "investigation_summary",
@@ -120,7 +150,12 @@ TYPE_FIELDS = {
     ],
     DESIGN_CONTROL: [
         "design_element", "software_item", "acceptance_criteria", "planned_date", "attendees",
-        "investigation_summary",
+        "investigation_summary", "verification_evidence",
+    ],
+    FIELD_SAFETY: [
+        "severity", "patient_safety_impact", "software_version", "hazards",
+        "investigation_summary", "fsca_action", "fsca_recipients", "issued_on", "mhra_reference",
+        "verification_evidence", "resolution",
     ],
 }
 
@@ -182,6 +217,36 @@ def _design_review_complete(record):
     return None
 
 
+def _design_vv_evidence(record):
+    """ISO 13485 7.3.6, 7.3.7: verification and validation keep records of results."""
+    if record.design_element in ("verification", "validation") and \
+            not record.verification_evidence.strip():
+        return ("Design verification and validation need their results: fill in "
+                "'Verification evidence' with the report or test run.")
+    return None
+
+
+def _linked_to(record, types, link_types=("escalated_to", "triggered")):
+    return record.outgoing_links.filter(link_type__in=link_types,
+                                        target__record_type__in=types).exists()
+
+
+def _audit_findings_followed_up(record):
+    """ISO 13485 8.2.4: nonconformities found in an audit are corrected through CAPA."""
+    if record.audit_findings == "nonconformities" and not _linked_to(record, (CAPA,)):
+        return ("Nonconformities were found: link the audit to a CAPA ('escalated to' or "
+                "'triggered') before closing.")
+    return None
+
+
+def _review_actions_tracked(record):
+    """ISO 13485 5.6.3: actions decided in management review are tracked to completion."""
+    if record.actions_raised == "yes" and not _linked_to(record, (CAPA, CHANGE_REQUEST)):
+        return ("Actions were decided: link the review to the CAPA or Change Request that "
+                "carries them ('escalated to' or 'triggered').")
+    return None
+
+
 def _complaint_reportability(record):
     if record.reportable == "pending":
         return "Reportability must be decided (Yes or No) before closing."
@@ -222,11 +287,17 @@ WORKFLOWS = {
         "transitions": [
             Transition("investigate", "Start investigation", ("received",), "investigating",
                        required=("date_aware", "source")),
+            # 8.2.2: a complaint that is not investigated needs a recorded, approved reason.
+            Transition("skip_investigation", "Do not investigate (with justification)",
+                       ("received",), "reportability_decision", roles=(QA,),
+                       signature="Decision not to investigate", independent=True,
+                       required=("date_aware", "source", "no_investigation_reason",
+                                 "patient_safety_impact")),
             Transition("decide", "Ready for reportability decision", ("investigating",),
                        "reportability_decision",
                        required=("investigation_summary", "patient_safety_impact")),
             Transition("close", "Record decision and close", ("reportability_decision",), "closed",
-                       roles=(QA, CLINICAL_SAFETY), signature="Reportability decision",
+                       roles=VIGILANCE_SIGNERS, signature="Reportability decision",
                        required=("reportable", "reportability_rationale"),
                        checks=(_complaint_reportability,)),
         ],
@@ -236,7 +307,7 @@ WORKFLOWS = {
         "initial": "assessing",
         "transitions": [
             Transition("report", "Record MHRA report", ("assessing",), "reported",
-                       roles=(QA, CLINICAL_SAFETY), signature="Regulatory submission",
+                       roles=VIGILANCE_SIGNERS, signature="Regulatory submission",
                        required=("date_aware", "deadline_category", "mhra_reference")),
             Transition("follow_up", "Start follow-up", ("reported",), "follow_up"),
             Transition("final_report", "Final report submitted", ("follow_up",), "final_report",
@@ -252,7 +323,7 @@ WORKFLOWS = {
         "transitions": [
             Transition("investigate", "Start root-cause analysis", ("open",), "root_cause"),
             Transition("plan", "Plan actions", ("root_cause",), "action_plan",
-                       required=("root_cause",)),
+                       required=("root_cause", "capa_type")),
             Transition("approve_plan", "Approve plan", ("action_plan",), "implementing",
                        roles=(QA,), signature="Approval", independent=True),
             Transition("check", "Start effectiveness check", ("implementing",),
@@ -305,9 +376,10 @@ WORKFLOWS = {
                        required=("audit_scope", "auditee", "owner", "planned_date"),
                        checks=(_auditor_independent,)),
             Transition("report", "Issue audit report", ("in_progress",), "report_issued",
-                       required=("investigation_summary",)),
+                       required=("investigation_summary", "audit_findings")),
             Transition("close", "Close audit", ("report_issued",), "closed", roles=(QA,),
-                       signature="Approval", independent=True, required=("resolution",)),
+                       signature="Approval", independent=True, required=("resolution",),
+                       checks=(_audit_findings_followed_up,)),
         ],
     },
     MANAGEMENT_REVIEW: {
@@ -316,8 +388,10 @@ WORKFLOWS = {
         "transitions": [
             Transition("hold", "Record review held", ("planned",), "held", roles=(QA,),
                        required=("planned_date", "attendees", "review_inputs")),
-            Transition("close", "Record outputs and close", ("held",), "closed", roles=(QA,),
-                       signature="Approval", required=("resolution", "resource_needs")),
+            Transition("close", "Record outputs and close", ("held",), "closed",
+                       roles=(TOP_MANAGEMENT,), signature="Management review approval",
+                       required=("resolution", "resource_needs", "actions_raised"),
+                       checks=(_review_actions_tracked,)),
         ],
     },
     NONCONFORMANCE: {
@@ -346,9 +420,31 @@ WORKFLOWS = {
                        checks=(_design_review_complete,)),
             Transition("approve", "Approve", ("in_review",), "closed", roles=(QA,),
                        signature="Design approval", independent=True,
-                       required=("investigation_summary",)),
+                       required=("investigation_summary",), checks=(_design_vv_evidence,)),
             Transition("reject", "Reject", ("in_review",), "rejected", roles=(QA,),
                        signature="Approval", comment_required=True),
+        ],
+    },
+    # Advisory notice / field safety corrective action (ISO 13485 7.2.3, 8.3.3; UK MDR 2002
+    # vigilance). Approved and issued by Regulatory affairs or QA, then closed by QA once
+    # recipients have acted on it.
+    FIELD_SAFETY: {
+        "states": ["draft", "approved", "issued", "closed", "rejected"],
+        "initial": "draft",
+        "transitions": [
+            Transition("approve", "Approve the notice", ("draft",), "approved",
+                       roles=(REGULATORY, QA), signature="Field safety notice approval",
+                       independent=True,
+                       required=("severity", "investigation_summary", "fsca_action",
+                                 "fsca_recipients")),
+            Transition("issue", "Record issue and MHRA notification", ("approved",), "issued",
+                       roles=(REGULATORY, QA), signature="Regulatory submission",
+                       required=("issued_on", "mhra_reference")),
+            Transition("close", "Close (action complete)", ("issued",), "closed", roles=(QA,),
+                       signature="Approval", independent=True,
+                       required=("verification_evidence", "resolution")),
+            Transition("reject", "Reject (no field action)", ("draft",), "rejected",
+                       roles=(REGULATORY, QA), signature="Approval", comment_required=True),
         ],
     },
 }

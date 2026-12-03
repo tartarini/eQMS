@@ -55,7 +55,8 @@ class Supplier(AuditedModel):
 class SoupItem(AuditedModel):
     SAFETY_CLASSES = [("A", "Class A"), ("B", "Class B"), ("C", "Class C")]
     AUDITED = ["name", "version", "supplier_id", "software_item", "purpose", "licence",
-               "safety_class", "known_anomalies", "last_anomaly_review", "active"]
+               "safety_class", "known_anomalies", "last_anomaly_review", "active",
+               "verification", "verified_on"]
 
     name = models.CharField(max_length=200)
     version = models.CharField(max_length=50)
@@ -71,6 +72,12 @@ class SoupItem(AuditedModel):
     known_anomalies = models.TextField(
         blank=True, help_text="Published anomalies and vulnerabilities reviewed, and their impact.")
     last_anomaly_review = models.DateField(null=True, blank=True)
+    # ISO 13485 7.4.3, IEC 62304 5.3.3: verify this version meets its requirements before use.
+    verification = models.TextField(
+        "Verification of this version", blank=True,
+        help_text="How this version was checked before use: tests run, release notes reviewed, "
+                  "checksum or signature verified, and the result.")
+    verified_on = models.DateField("Verified on", null=True, blank=True)
     active = models.BooleanField(default=True)
 
     class Meta:

@@ -29,6 +29,9 @@ TOPICS = [
     ("training", "Training", "Your training, training requirements and the training matrix."),
     ("risk", "Risk management", "Hazards, risk controls, scoring and risk acceptance."),
     ("suppliers", "Suppliers and SOUP", "Supplier evaluation and the SOUP list."),
+    ("registers", "QMS registers",
+     "Quality objectives, the audit programme, competence, training effectiveness, retention "
+     "decisions and conformity checklists."),
     ("audit", "Audit trail", "What is recorded, the integrity check and exporting."),
     ("troubleshooting", "Rules and troubleshooting", "Rules everyone follows, and fixes."),
 ]
@@ -75,6 +78,23 @@ PAGE_HELP = {
     "my_training": ("training", ""),
     "training_complete": ("training", ""),
     "training_matrix": ("training", "for-qa"),
+    # QMS registers
+    "registers": ("registers", ""),
+    "objective_list": ("registers", "quality-objectives"),
+    "objective_create": ("registers", "quality-objectives"),
+    "objective_detail": ("registers", "quality-objectives"),
+    "objective_edit": ("registers", "quality-objectives"),
+    "audit_programme": ("registers", "internal-audit-programme"),
+    "programme_create": ("registers", "internal-audit-programme"),
+    "programme_edit": ("registers", "internal-audit-programme"),
+    "competence_list": ("registers", "competence"),
+    "competence_create": ("registers", "competence"),
+    "competence_detail": ("registers", "competence"),
+    "competence_edit": ("registers", "competence"),
+    "training_evaluate": ("registers", "training-effectiveness"),
+    "retention": ("registers", "retention-decisions"),
+    "conformity_checklist": ("registers", "conformity-checklists"),
+    "conformity_edit": ("registers", "conformity-checklists"),
     # risk
     "hazard_list": ("risk", ""),
     "hazard_create": ("risk", "add-and-control-a-hazard"),
@@ -229,12 +249,36 @@ FIELD_HELP = {
         "concession_justification": ("Concession justification", "Why the nonconforming "
                                      "product can be used or released, the risk to the user, and "
                                      "what was checked. Required before a concession is approved."),
-        "design_element": ("Design element", "What this record is: a design input (requirements "
-                           "the design must meet), a design output (the design itself and its "
-                           "acceptance criteria), or a design review."),
+        "design_element": ("Design element", "What this record is: the design and development "
+                           "plan, a design input (requirements the design must meet), a design "
+                           "output (the design itself and its acceptance criteria), a design "
+                           "review, design verification (outputs meet inputs) or design "
+                           "validation (the device meets user needs and its intended use)."),
         "acceptance_criteria": ("Acceptance criteria", "The measurable criteria the design must "
                                 "meet, or the requirements it must satisfy. Output records must "
-                                "contain or reference them."),
+                                "contain or reference them. For a plan: the stages, reviews, "
+                                "verification and validation activities and who is responsible. "
+                                "For verification and validation: the pass criteria, set before "
+                                "testing."),
+        "capa_type": ("CAPA type", "Corrective when a nonconformity has happened (ISO 13485 "
+                      "8.5.2); preventive when it could happen and you act before it does "
+                      "(8.5.3). Required before the actions are planned."),
+        "no_investigation_reason": ("Reason for not investigating", "Only for a complaint that "
+                                    "needs no investigation, for example a duplicate of one "
+                                    "already investigated. QA signs the decision; the complaint "
+                                    "then goes straight to the reportability decision."),
+        "audit_findings": ("Audit findings", "The overall result of the audit. If "
+                           "nonconformities were found, link the audit to a CAPA before it "
+                           "can be closed."),
+        "actions_raised": ("Actions decided", "Whether the review decided on improvements, "
+                           "changes or resources. If yes, link the review to the CAPA or Change "
+                           "Request that carries each action before it is closed."),
+        "fsca_action": ("Action users must take", "What the field safety notice tells users to "
+                        "do, and by when: stop using a version, update, check past results."),
+        "fsca_recipients": ("Recipients", "Who receives the notice: sites, deploying "
+                            "organisations and users, and how it is sent."),
+        "issued_on": ("Date issued", "The day the notice was sent to recipients. Recorded with "
+                      "the MHRA reference when the notice is issued."),
     }),
     "route": ("devices", "Documentation route", {
         "progress": ("Documentation route", "How far this device's documentation has got, on "
@@ -273,6 +317,10 @@ FIELD_HELP = {
                                         "numbers and faces before uploading."),
     }),
     "document": ("documents", "Document fields", {
+        "issuer": ("Issued by (external documents)", "For external documents only (type EXT): "
+                   "the body that publishes it, for example ISO, IEC, MHRA or NHS England. Its "
+                   "version is the edition you use; at each periodic review check whether a "
+                   "newer edition has been published."),
         "title": ("Title", "The document's name as it appears on the document itself."),
         "doc_type": ("Type", "The kind of document. It sets the number prefix (for example "
                      "SOP-001) and cannot be changed later. Gap assessment (GAP) is the document "
@@ -372,6 +420,12 @@ FIELD_HELP = {
                      "the evaluation."),
     }),
     "soupitem": ("suppliers", "SOUP item fields", {
+        "verification": ("Verification of this version", "How this exact version was checked "
+                         "before it was used: tests run, release notes and known anomalies "
+                         "reviewed, checksum or signature verified, and the result (ISO 13485 "
+                         "7.4.3)."),
+        "verified_on": ("Verified on", "The date the version was verified. Update both fields "
+                        "whenever you change the version."),
         "name": ("Name", "The library, model or component name as published."),
         "version": ("Version", "The exact version in use, for example 4.10.0, not a range."),
         "supplier": ("Supplier", "The supplier, if it is on the supplier list."),
@@ -561,6 +615,96 @@ FIELD_HELP = {
         "reason": ("Reason", "Emailed to the person and kept in the audit trail. Be brief and "
                    "factual, for example \"Not part of a device team here\"."),
     }),
+    "qualityobjective": ("registers", "Quality objective fields", {
+        "title": ("Title", "What the objective is about, for example \"Close CAPAs on time\"."),
+        "device": ("Device", "Leave blank for an objective of the whole QMS; choose a device for "
+                   "an objective about one device."),
+        "policy_link": ("Quality policy commitment", "The commitment in the quality policy this "
+                        "objective puts into practice. Objectives must be consistent with the "
+                        "policy."),
+        "measure": ("How it is measured", "The data, where it comes from and how it is "
+                    "calculated, so anyone can repeat the measurement."),
+        "target": ("Target", "The measurable target, with its unit and period."),
+        "owner": ("Owner", "The person responsible for the objective."),
+        "review_period_months": ("Review every (months)", "How often progress is reviewed and "
+                                 "signed. Management review is a good moment."),
+    }),
+    "objectivereview": ("registers", "Quality objective review fields", {
+        "outcome": ("Status after review", "Active while still being worked towards; Met or "
+                    "Not met at the end of its period; Retired when it no longer applies "
+                    "(locks it)."),
+        "result": ("Measured result", "The measured value against the target, with the period "
+                   "and data source."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN to sign "
+                     "the review. QA or top management sign."),
+    }),
+    "auditprogrammeitem": ("registers", "Audit programme fields", {
+        "device": ("Device", "The device whose QMS processes are audited."),
+        "area": ("Process or area", "The process audited, for example \"Design and "
+                 "development\" or \"Complaint handling\"."),
+        "scope": ("Scope", "The clauses, procedures and records in scope, for example \"ISO "
+                  "13485 7.3; SOP-002; DES records\"."),
+        "interval_months": ("Interval (months)", "Months between audits. Audit important or "
+                            "troubled processes more often."),
+        "next_due": ("Next audit due", "When the next audit is due. An Internal Audit record is "
+                     "raised automatically 30 days before; the date then moves on by the "
+                     "interval."),
+        "active": ("Active", "Untick to stop planning audits of this process. It stays in the "
+                   "programme's history."),
+    }),
+    "competencerecord": ("registers", "Competence record fields", {
+        "user": ("Person", "The person whose competence is recorded."),
+        "role": ("Role", "The QMS role the competence is for."),
+        "device": ("Device", "Leave blank if the competence applies on every device."),
+        "education": ("Education", "Degrees and professional registration, for example GMC or "
+                      "HCPC registration for a Clinical Safety Officer."),
+        "qualifications": ("Training and qualifications", "Courses and certificates relevant to "
+                           "the role, for example ISO 13485 internal auditor or a clinical "
+                           "safety course."),
+        "experience": ("Experience", "Relevant work experience for the role."),
+        "evidence": ("Evidence kept at", "Where the CV, certificates or registration checks are "
+                     "kept, or a link to them."),
+        "next_review": ("Next review", "When competence for this role is next reviewed."),
+    }),
+    "competenceassess": ("registers", "Competence assessment fields", {
+        "outcome": ("Outcome", "Competent, or Not yet competent (say what is missing)."),
+        "assessment": ("Basis of the assessment", "The evidence you checked and your "
+                       "conclusion."),
+        "next_review": ("Next review", "Optional: when to review competence again."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN to sign. "
+                     "QA signs, and not for themselves."),
+    }),
+    "trainingeffect": ("registers", "Training effectiveness fields", {
+        "outcome": ("Outcome", "Effective if the person now does the task as the document "
+                    "requires; Not effective if not (arrange retraining)."),
+        "method": ("How effectiveness was checked", "For example an observed task, a short quiz, "
+                   "or a review of records they produced since."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN to sign. "
+                     "QA signs, and not for their own training."),
+    }),
+    "retentiondecision": ("registers", "Retention decision fields", {
+        "object_type": ("Item type", "Record or Document; filled in for you."),
+        "object_ref": ("Item", "The record or document reference; filled in for you."),
+        "decision": ("Decision", "Retain for longer (give a date to decide again), or Disposal "
+                     "approved. Nothing is deleted from SAMD_QMS either way."),
+        "retain_until": ("Decide again on", "For Retain for longer: the date to look at it "
+                         "again."),
+        "rationale": ("Reason", "Why: legal hold, open investigation, device still on the "
+                      "market, or no further need."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN to sign. "
+                     "QA signs."),
+    }),
+    "conformityrequirement": ("registers", "Conformity checklist fields", {
+        "applies": ("Applies", "Whether the requirement applies to this device. Stand-alone "
+                    "software usually rules out the material, sterility, radiation and energy "
+                    "requirements, but every row needs a decision."),
+        "justification": ("Justification", "Why it does not apply. Required for Not "
+                          "applicable."),
+        "method": ("Method of compliance", "The designated or harmonised standard (with "
+                   "edition), common specification or your own method."),
+        "evidence": ("Evidence", "The controlled evidence: document numbers and sections, test "
+                     "reports, records."),
+    }),
     "login": ("getting-started", "Sign-in fields", {
         "username": ("Username", "Your SAMD_QMS username, from your administrator."),
         "password": ("Password", "Your SAMD_QMS password. If you use single sign-on, choose "
@@ -578,6 +722,8 @@ FORM_GROUPS = {
     "AccessRequestForm": "accessrequest",
     "AccessApproveForm": "accessapprove", "AccessDeclineForm": "accessdecline",
     "DocumentImportForm": "documentimport",
+    "ObjectiveReviewForm": "objectivereview", "CompetenceAssessmentForm": "competenceassess",
+    "TrainingEffectivenessForm": "trainingeffect", "RetentionDecisionForm": "retentiondecision",
 }
 
 

@@ -28,6 +28,7 @@ class Base(TestCase):
         self.eng = make_user("eng", wf.ENGINEER)
         self.qa = make_user("qa", wf.QA)
         self.qa2 = make_user("qa2", wf.QA)
+        self.top = make_user("top", wf.TOP_MANAGEMENT)
         for u in User.objects.all():
             DeviceMembership.objects.create(device=self.device, user=u)
 
@@ -53,7 +54,8 @@ class InternalAuditTests(Base):
         self.assertEqual(ia.next_deadline, date(2026, 1, 1))
         self.step(ia, "start", self.eng)
         ia.refresh_from_db()
-        ia.investigation_summary = "Two findings: checklist not kept"
+        ia.investigation_summary = "Two observations: checklist not kept"
+        ia.audit_findings = "observations"
         ia.save()
         self.step(ia, "report", self.eng)
         ia.refresh_from_db()
@@ -72,6 +74,7 @@ class InternalAuditTests(Base):
         self.step(ia, "start", self.eng)
         ia.refresh_from_db()
         ia.investigation_summary = "No findings"
+        ia.audit_findings = "none"
         ia.save()
         self.step(ia, "report", self.eng)
         ia.refresh_from_db()
@@ -96,10 +99,11 @@ class ManagementReviewTests(Base):
         with self.assertRaises(TransitionError):  # no outputs yet
             self.step(mr, "close", self.qa)
         mr.resolution, mr.resource_needs = "Add a second assessor", "None"
+        mr.actions_raised = "no"
         mr.save()
-        with self.assertRaisesMessage(TransitionError, "Requires role: QA"):
-            self.step(mr, "close", self.eng)
-        self.step(mr, "close", self.qa)
+        with self.assertRaisesMessage(TransitionError, "Requires role: Top management"):
+            self.step(mr, "close", self.qa)
+        self.step(mr, "close", self.top)
         mr.refresh_from_db()
         self.assertEqual(mr.status, "closed")
 

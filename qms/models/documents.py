@@ -18,18 +18,24 @@ DOC_TYPES = [
     ("FORM", "Form / template"),
     ("RPT", "Report"),
     ("GAP", "Gap assessment"),
+    ("EXT", "External document (standard, regulation, guidance)"),   # ISO 13485 4.2.4
 ]
 
 
 class Document(AuditedModel):
     """A controlled document (SOP, plan, policy…). Its content lives in versions."""
     AUDITED = ["title", "doc_type", "device_id", "tech_file_section", "owner_id",
-               "review_period_months", "description", "obsolete", "obsolete_on"]
+               "review_period_months", "description", "obsolete", "obsolete_on", "issuer"]
 
     number = models.CharField(max_length=20, unique=True, editable=False)
     title = models.CharField(max_length=200)
     doc_type = models.CharField("Type", max_length=10, choices=DOC_TYPES)
     description = models.TextField(blank=True)
+    issuer = models.CharField(
+        "Issued by (external documents)", max_length=120, blank=True,
+        help_text="For an external document: the body that publishes it, e.g. ISO, IEC, MHRA, "
+                  "NHS England. Its version is the edition in use; the periodic review is when "
+                  "you check for a newer edition.")
     device = models.ForeignKey(
         "Device", null=True, blank=True, on_delete=models.PROTECT, related_name="documents",
         help_text="Leave blank for QMS-wide documents (SOPs, policies) that apply to every device.")
@@ -187,7 +193,9 @@ class TrainingRequirement(AuditedModel):
 
 
 class TrainingAssignment(AuditedModel):
-    AUDITED = ["user_id", "version_id", "due_date", "completed_at"]
+    EFFECTIVENESS = [("effective", "Effective"), ("not_effective", "Not effective")]
+    AUDITED = ["user_id", "version_id", "due_date", "completed_at", "effectiveness",
+               "effectiveness_method"]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                              related_name="training")
@@ -196,6 +204,11 @@ class TrainingAssignment(AuditedModel):
     assigned_at = models.DateTimeField(default=timezone.now)
     due_date = models.DateField()
     completed_at = models.DateTimeField(null=True, blank=True)
+    # ISO 13485 6.2 d): the effectiveness of training is evaluated, by someone other than the
+    # trainee, with a signature (services.evaluate_training).
+    effectiveness = models.CharField(max_length=15, choices=EFFECTIVENESS, blank=True,
+                                     editable=False)
+    effectiveness_method = models.TextField(blank=True, editable=False)
 
     class Meta:
         unique_together = [("user", "version")]

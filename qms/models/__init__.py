@@ -10,6 +10,8 @@ from .devices import (CLASSIFICATION_FIELDS, CLASSIFICATIONS, EU_CLASSES, UK_CLA
                       US_CLASSES, REG_STATUSES, TECH_FILE_SECTIONS, Device,  # noqa
                       DeviceMembership, GATES_BY_ROUTE, StageGate, TechnicalFileBuild)
 from .invitations import Invitation  # noqa
+from .quality import (AuditProgrammeItem, CompetenceRecord, ConformityRequirement,  # noqa
+                      QualityObjective, RetentionDecision)
 from .access_requests import AccessRequest  # noqa
 from .organisation import (AUTHORISED_REP as AUTHORISED_REP_ROLE,  # noqa
                            DISTRIBUTOR as DISTRIBUTOR_ROLE, IMPORTER as IMPORTER_ROLE,

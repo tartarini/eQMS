@@ -58,8 +58,9 @@ class Base(TestCase):
         self.eng = make_user("eng", wf.ENGINEER)
         self.qa = make_user("qa", wf.QA)
         self.qa2 = make_user("qa2", wf.QA)
+        self.cso = make_user("cso", wf.CLINICAL_SAFETY)
         self.dev = complete_device()
-        join(self.dev, self.eng, self.qa, self.qa2)
+        join(self.dev, self.eng, self.qa, self.qa2, self.cso)
 
     def effective_doc(self, title, section, device="default"):
         doc = Document.objects.create(title=title, doc_type="RPT", tech_file_section=section,
@@ -76,6 +77,9 @@ class Base(TestCase):
                    harm="Delayed diagnosis", severity_initial=2, probability_initial=2,
                    severity_residual=2, probability_residual=1)
         h.save()
+        if not h.device.memberships.filter(user=self.cso).exists():
+            join(h.device, self.cso)
+        services.signoff_hazard(h, self.cso, PW)
         services.accept_hazard(h, self.qa, PW)
         return h
 
@@ -84,8 +88,20 @@ class Base(TestCase):
             self.effective_doc(f"Doc {code}", code)
         self.accepted_hazard()
         soup = SoupItem.objects.create(name="numpy", version="2.1", purpose="arrays",
-                                       last_anomaly_review=__import__("datetime").date.today())
+                                       last_anomaly_review=__import__("datetime").date.today(),
+                                       verification="Unit tests pass; release notes reviewed",
+                                       verified_on=__import__("datetime").date.today())
         soup.devices.add(self.dev)
+        self.complete_checklist()
+
+    def complete_checklist(self, device=None):
+        from . import conformity
+        device = device or self.dev
+        for framework in conformity.frameworks_for(device):
+            conformity.seed(device, framework)
+        for row in device.conformity_requirements.all():
+            row.applies, row.method, row.evidence = "yes", "IEC 62304", "SDP-001"
+            row.save()
 
 
 class DeviceScopingTests(Base):

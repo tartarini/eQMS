@@ -1,0 +1,24 @@
+{% extends "qms/base.html" %}
+{% block title %}Retention decisions – SAMD_QMS{% endblock %}
+{% block content %}
+<h1>Retention decisions</h1>
+<p class="muted small" style="max-width:760px">Records and obsolete documents whose retention period has ended (the longer of the device's expected lifetime and the minimum period). Decide, with a signature, to keep them longer or to approve disposal. SAMD_QMS never deletes anything: approving disposal records that copies held elsewhere may be destroyed and that the item may be archived (ISO 13485 4.2.4, 4.2.5).</p>
+<div class="panel">
+{% for i in items %}
+  <details class="action"><summary><strong>{{ i.kind }} {{ i.ref }}</strong> {{ i.title }} <span class="small muted">· {{ i.device }} · retention ended {{ i.until|date:"d M Y" }}{% if i.last_decision %} · last decision: retain until {{ i.last_decision.retain_until|date:"d M Y" }}{% endif %}</span></summary>
+    <form method="post">{% csrf_token %}{{ i.form.as_p }}<button class="btn">Sign decision</button></form>
+  </details>
+{% empty %}<p class="muted">No retention period has ended without a decision.</p>{% endfor %}
+</div>
+<h2 style="margin-top:24px">Decisions made</h2>
+<div class="panel">
+<table>
+  <tr><th>Item</th><th>Retention ended</th><th>Decision</th><th>Reason</th><th>By</th></tr>
+  {% for d in decisions %}
+  <tr><td>{{ d.object_type }} {{ d.object_ref }}</td><td>{{ d.retention_end|date:"d M Y" }}</td>
+    <td>{{ d.get_decision_display }}{% if d.retain_until %} until {{ d.retain_until|date:"d M Y" }}{% endif %}</td>
+    <td class="small" style="white-space:pre-wrap">{{ d.rationale }}</td><td class="small">{{ d.decided_by }} · {{ d.decided_at|date:"d M Y" }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">None yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

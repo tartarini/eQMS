@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -66,6 +67,9 @@ def hazard_detail(request, ref):
         "h": h, "controls": controls, "levels": LEVEL_LABELS,
         "records": h.records.all(), "control_form": RiskControlForm(), "sign_form": SignForm(),
         "blockers": services.hazard_acceptance_blockers(h) if h.status == "open" else [],
+        "cso_required": settings.QMS_RISK_CSO_SIGNOFF,
+        "signoff": services.clinical_signoff(h) if h.status == "open" else None,
+        "signoff_blockers": services._risk_ready_blockers(h) if h.status == "open" else [],
         "signatures": Signature.for_object(h),
         "events": AuditEvent.objects.filter(object_ref__in=refs).order_by("-id"),
     })
@@ -105,7 +109,10 @@ def hazard_action(request, ref, action):
     form = SignForm(request.POST)
     form.is_valid()
     comment, secret = form.cleaned_data.get("comment", ""), form.cleaned_data.get("password", "")
-    if action == "accept":
+    if action == "signoff":
+        run(request, services.signoff_hazard, h, request.user, secret, comment,
+            success=f"Clinical safety review of {h.ref} signed.")
+    elif action == "accept":
         run(request, services.accept_hazard, h, request.user, secret, comment,
             success=f"{h.ref} residual risk accepted.")
     elif action == "reopen":

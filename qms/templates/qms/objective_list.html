@@ -1,0 +1,20 @@
+{% extends "qms/base.html" %}
+{% block title %}Quality objectives – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Quality objectives</h1>
+  <a class="btn" href="{% url 'qms:objective_create' %}">New objective</a>
+</div>
+<p class="small"><a href="?status=current"{% if status == "current" %} aria-current="page"{% endif %}>Current</a> · <a href="?status=all"{% if status == "all" %} aria-current="page"{% endif %}>All, including retired</a></p>
+<div class="panel">
+<table>
+  <tr><th>Objective</th><th>Device</th><th>Target</th><th>Status</th><th>Next review</th></tr>
+  {% for o in objectives %}
+  <tr><td><a href="{% url 'qms:objective_detail' o.ref %}">{{ o.ref }}</a> {{ o.title }}</td>
+    <td class="small">{{ o.device.code|default:"QMS-wide" }}</td><td class="small">{{ o.target }}</td>
+    <td><span class="badge {% if o.status == 'met' %}done{% elif o.status == 'not_met' %}bad{% endif %}">{{ o.get_status_display }}</span></td>
+    <td>{% if o.review_overdue %}<span class="badge bad">{{ o.next_review|date:"d M Y" }}</span>{% else %}{{ o.next_review|date:"d M Y"|default:"—" }}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">No quality objectives yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

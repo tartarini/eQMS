@@ -1,0 +1,31 @@
+{% extends "qms/base.html" %}
+{% block title %}Competence – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Competence</h1>
+  <a class="btn" href="{% url 'qms:competence_create' %}">New competence record</a>
+</div>
+<p class="muted small" style="max-width:760px">Education, training, skills and experience for each role, assessed and signed by QA (ISO 13485 6.2).</p>
+<div class="panel">
+<table>
+  <tr><th>Record</th><th>Person</th><th>Role</th><th>Device</th><th>Status</th><th>Next review</th></tr>
+  {% for c in records %}
+  <tr><td><a href="{% url 'qms:competence_detail' c.ref %}">{{ c.ref }}</a></td>
+    <td>{{ c.user.get_full_name|default:c.user.get_username }}</td><td class="small">{{ c.role }}</td>
+    <td class="small">{{ c.device.code|default:"All" }}</td>
+    <td><span class="badge {% if c.status == 'competent' %}done{% elif c.status == 'not_competent' %}bad{% else %}warn{% endif %}">{{ c.get_status_display }}</span></td>
+    <td>{% if c.review_overdue %}<span class="badge bad">{{ c.next_review|date:"d M Y" }}</span>{% else %}{{ c.next_review|date:"d M Y"|default:"—" }}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">No competence records yet.</td></tr>{% endfor %}
+</table>
+</div>
+
+<h2 style="margin-top:24px">Training effectiveness to evaluate</h2>
+<p class="muted small" style="max-width:760px">Completed training whose effectiveness hasn't been checked yet (ISO 13485 6.2 d). QA signs; trainees don't evaluate their own training.</p>
+<div class="panel">
+{% for a in pending %}
+  <details class="action"><summary><strong>{{ a.user.get_full_name|default:a.user.get_username }}</strong> · {{ a.version }} <span class="small muted">completed {{ a.completed_at|date:"d M Y" }}</span></summary>
+    <form method="post" action="{% url 'qms:training_evaluate' a.pk %}">{% csrf_token %}{{ effect_form.as_p }}<button class="btn">Sign evaluation</button></form>
+  </details>
+{% empty %}<p class="muted">Nothing to evaluate.</p>{% endfor %}
+</div>
+{% endblock %}

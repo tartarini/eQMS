@@ -416,7 +416,24 @@ def training_matrix(viewer=None):
 
 # --- risk management -----------------------------------------------------------------
 
-def hazard_acceptance_blockers(hazard: Hazard) -> list:
+CLINICAL_SIGNOFF = "Clinical safety review"
+
+
+def clinical_signoff(hazard: Hazard):
+    """The Clinical Safety Officer's signature that still covers the hazard as it is now.
+
+    It counts only while the hazard is unchanged since signing (same state hash) and no risk
+    control has changed after it. Returns the Signature or None.
+    """
+    sig = Signature.for_object(hazard).filter(meaning=CLINICAL_SIGNOFF).order_by("-signed_at").first()
+    if sig is None or sig.record_state_hash != hazard.state_hash():
+        return None
+    later = AuditEvent.objects.filter(object_ref__startswith=f"{hazard.ref}/RC-",
+                                      timestamp__gt=sig.signed_at)
+    return None if later.exists() else sig
+
+
+def _risk_ready_blockers(hazard: Hazard) -> list:
     errors = []
     require(errors, hazard.status == "open", "Only open hazards can be accepted.")
     require(errors, bool(hazard.severity_residual and hazard.probability_residual),
@@ -434,9 +451,37 @@ def hazard_acceptance_blockers(hazard: Hazard) -> list:
     return errors
 
 
+def hazard_acceptance_blockers(hazard: Hazard) -> list:
+    errors = _risk_ready_blockers(hazard)
+    if settings.QMS_RISK_CSO_SIGNOFF and hazard.status == "open" and clinical_signoff(hazard) is None:
+        errors.append("The Clinical Safety Officer must sign the clinical safety review of this "
+                      "hazard as it stands now (DCB0129).")
+    return errors
+
+
+def signoff_hazard(hazard: Hazard, user, secret: str, comment: str = ""):
+    """DCB0129: the Clinical Safety Officer reviews the hazard, its controls and residual risk."""
+    errors = (_device_error(user, hazard.device)
+              + _role_error(user, [wf.CLINICAL_SAFETY], hazard.device)
+              + _risk_ready_blockers(hazard))
+    require(errors, clinical_signoff(hazard) is None,
+            "The clinical safety review is already signed for the hazard as it stands.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    sign(hazard, user, secret, CLINICAL_SIGNOFF, from_status=hazard.status,
+         to_status=hazard.status, comment=comment)
+    return hazard
+
+
 def accept_hazard(hazard: Hazard, user, secret: str, comment: str = ""):
     errors = (_device_error(user, hazard.device) + _role_error(user, [wf.QA], hazard.device)
               + hazard_acceptance_blockers(hazard))
+    signoff = clinical_signoff(hazard)
+    if (settings.QMS_RISK_CSO_SIGNOFF and signoff is not None and signoff.signer_id == user.pk
+            and not user.is_superuser):
+        errors.append("Needs a second person: the Clinical Safety Officer who signed the clinical "
+                      "safety review cannot also accept the risk.")
     _check_secret(errors, user, secret)
     if errors:
         raise TransitionError(errors)
@@ -511,3 +556,189 @@ def evaluate_supplier(supplier: Supplier, user, secret: str, outcome: str, notes
              comment=notes)
         supplier.save(_via_workflow=True, _actor=user, _comment=notes)
     return supplier
+
+
+# --- quality objectives (ISO 13485 5.4.1) ----------------------------------------------
+
+OBJECTIVE_REVIEWERS = (wf.QA, wf.TOP_MANAGEMENT)
+
+
+def review_objective(objective, user, secret: str, outcome: str, result: str, comment=""):
+    """Record progress against a quality objective, signed by QA or top management.
+
+    ``outcome`` is the objective's status after the review: active (still being worked
+    towards), met, not_met or retired.
+    """
+    errors = (_device_error(user, objective.device)
+              + _role_error(user, OBJECTIVE_REVIEWERS, objective.device))
+    require(errors, objective.status != "retired", "This objective is retired.")
+    require(errors, outcome in dict(objective.STATUSES), "Choose the outcome of the review.")
+    require(errors, bool(result.strip()), "Record the measured result against the target.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        old = objective.status
+        objective.status = outcome
+        objective.latest_result = result
+        objective.next_review = (None if outcome == "retired"
+                                 else add_months(date.today(), objective.review_period_months))
+        sign(objective, user, secret, "Quality objective review", from_status=old,
+             to_status=outcome, comment=comment or result)
+        objective.save(_via_workflow=True, _actor=user, _comment=result)
+    return objective
+
+
+# --- internal audit programme (ISO 13485 8.2.4) ------------------------------------------
+
+def generate_planned_audits(today: date = None, horizon_days: int = None) -> list:
+    """Raise an Internal Audit record for each programme line due within the horizon. Idempotent:
+    a line with an audit still open gets no second one, and its due date moves on only when an
+    audit is raised."""
+    from .models import AuditProgrammeItem
+    today = today or date.today()
+    horizon = today + timedelta(days=horizon_days if horizon_days is not None
+                                else settings.QMS_AUDIT_HORIZON_DAYS)
+    created = []
+    for item in AuditProgrammeItem.objects.filter(active=True, device__active=True,
+                                                  next_due__lte=horizon):
+        with transaction.atomic():
+            item = AuditProgrammeItem.objects.select_for_update().get(pk=item.pk)
+            if item.audits.exclude(status__in=wf.TERMINAL_STATES).exists():
+                continue
+            due = item.next_due
+            created.append(Record.objects.create(
+                record_type=wf.INTERNAL_AUDIT, device=item.device,
+                title=f"Internal audit: {item.area} – due {due:%d %b %Y}",
+                audit_scope=item.scope, planned_date=due, audit_programme=item,
+            ))
+            item.next_due = add_months(due, item.interval_months)
+            item.save()
+    return created
+
+
+# --- competence and training effectiveness (ISO 13485 6.2) --------------------------------
+
+def assess_competence(record, user, secret: str, outcome: str, assessment: str,
+                      next_review=None):
+    """QA assesses a competence record; nobody assesses their own."""
+    errors = _device_error(user, record.device) + _role_error(user, [wf.QA], record.device)
+    require(errors, record.status == "pending", "This competence record is already assessed.")
+    require(errors, outcome in ("competent", "not_competent"), "Choose the outcome.")
+    require(errors, bool(assessment.strip()), "Record the basis of the assessment.")
+    require(errors, record.user_id != user.pk,
+            "Needs independent sign-off: nobody assesses their own competence.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        record.status, record.assessment = outcome, assessment
+        if next_review:
+            record.next_review = next_review
+        sign(record, user, secret, "Competence assessment", from_status="pending",
+             to_status=outcome, comment=assessment)
+        record.save(_via_workflow=True, _actor=user, _comment=assessment)
+    return record
+
+
+def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
+    """Evaluate whether completed training was effective (ISO 13485 6.2 d)."""
+    device = assignment.version.document.device
+    errors = _device_error(user, device) + _role_error(user, [wf.QA], device)
+    require(errors, assignment.completed_at is not None,
+            "Training must be completed before its effectiveness is evaluated.")
+    require(errors, assignment.effectiveness == "", "Effectiveness is already evaluated.")
+    require(errors, outcome in dict(assignment.EFFECTIVENESS), "Choose the outcome.")
+    require(errors, bool(method.strip()),
+            "Say how effectiveness was checked, e.g. observed task, quiz, audit of records.")
+    require(errors, assignment.user_id != user.pk,
+            "Needs independent sign-off: trainees do not evaluate their own training.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        assignment.effectiveness, assignment.effectiveness_method = outcome, method
+        sign(assignment, user, secret, "Training effectiveness", to_status=outcome,
+             comment=method)
+        assignment.save(_via_workflow=True, _actor=user, _comment=method)
+    return assignment
+
+
+# --- retention disposition (ISO 13485 4.2.4, 4.2.5) ---------------------------------------
+
+def decide_retention(object_type: str, object_ref: str, user, secret: str, decision: str,
+                     rationale: str, retain_until=None, today: date = None):
+    """Record, with a signature, what happens to a record or obsolete document whose retention
+    period has ended. Nothing is deleted from the QMS."""
+    from .models import RetentionDecision
+    from .retention import retention_items
+    today = today or date.today()
+    item = next((r for r in retention_items(within_days=0, today=today)
+                 if r["kind"] == object_type and r["ref"] == object_ref), None)
+    errors = _role_error(user, [wf.QA])
+    require(errors, item is not None,
+            f"{object_ref} has no retention period that has ended.")
+    require(errors, decision in dict(RetentionDecision.DECISIONS), "Choose a decision.")
+    require(errors, bool(rationale.strip()), "Give the reason for the decision.")
+    if decision == "retain":
+        require(errors, bool(retain_until and retain_until > today),
+                "Give a future date to decide again.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        d = RetentionDecision(object_type=object_type, object_ref=object_ref,
+                              retention_end=item["until"], decision=decision,
+                              retain_until=retain_until if decision == "retain" else None,
+                              rationale=rationale, decided_by=user)
+        d.save(_actor=user)
+        sign(d, user, secret, "Retention decision", to_status=decision, comment=rationale)
+    return d
+
+
+def open_retention_items(today: date = None) -> list:
+    """Items whose retention has ended and that have no decision covering today."""
+    from .models import RetentionDecision
+    from .retention import retention_items
+    today = today or date.today()
+    latest = {}
+    for d in RetentionDecision.objects.order_by("decided_at"):
+        latest[(d.object_type, d.object_ref)] = d
+    out = []
+    for item in retention_items(within_days=0, today=today):
+        d = latest.get((item["kind"], item["ref"]))
+        if d and (d.decision == "dispose" or (d.retain_until and d.retain_until > today)):
+            continue
+        item["last_decision"] = d
+        out.append(item)
+    return out
+
+
+# --- saving register entries ----------------------------------------------------------------
+
+REGISTER_EDITORS = {
+    "QualityObjective": (wf.QA, wf.TOP_MANAGEMENT),
+    "AuditProgrammeItem": (wf.QA,),
+    "CompetenceRecord": (wf.QA,),
+    "ConformityRequirement": wf.ANY_ROLE,
+}
+
+
+def save_register_entry(obj, user):
+    """Create or change a register entry, if the person holds an editing role on its device."""
+    roles = REGISTER_EDITORS[type(obj).__name__]
+    device = getattr(obj, "device", None)
+    errors = _device_error(user, device) + _role_error(user, roles, device)
+    if errors:
+        raise TransitionError(errors)
+    obj.save(_actor=user)
+    return obj
+
+
+def seed_conformity(device, framework, user) -> int:
+    from . import conformity
+    errors = _device_error(user, device) + _role_error(user, wf.ANY_ROLE, device)
+    require(errors, framework in conformity.FRAMEWORK_ROWS, "Unknown checklist.")
+    if errors:
+        raise TransitionError(errors)
+    return conformity.seed(device, framework, actor=user)

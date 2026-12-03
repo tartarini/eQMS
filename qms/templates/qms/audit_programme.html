@@ -1,0 +1,21 @@
+{% extends "qms/base.html" %}
+{% block title %}Audit programme – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Internal audit programme</h1>
+  <a class="btn" href="{% url 'qms:programme_create' %}">Add a process</a>
+</div>
+<p class="muted small" style="max-width:760px">Each line is a process audited at a planned interval (ISO 13485 8.2.4). An Internal Audit record is raised automatically as each audit falls due; auditors may not audit their own work, and nonconformities found must be linked to a CAPA before the audit closes.</p>
+<div class="panel">
+<table>
+  <tr><th>Device</th><th>Process or area</th><th>Scope</th><th>Every</th><th>Next due</th><th>Audits</th></tr>
+  {% for i in items %}
+  <tr><td class="small">{{ i.device.code }}</td>
+    <td><a href="{% url 'qms:programme_edit' i.pk %}">{{ i.area }}</a>{% if not i.active %} <span class="badge">inactive</span>{% endif %}</td>
+    <td class="small" style="white-space:pre-wrap">{{ i.scope }}</td><td class="small">{{ i.interval_months }} months</td>
+    <td>{% if i.overdue %}<span class="badge bad">{{ i.next_due|date:"d M Y" }}</span>{% else %}{{ i.next_due|date:"d M Y" }}{% endif %}</td>
+    <td class="small">{% for a in i.audits.all %}<a href="{% url 'qms:record_detail' a.ref %}">{{ a.ref }}</a> <span class="badge">{{ a.get_status_display }}</span>{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">No processes in the programme yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

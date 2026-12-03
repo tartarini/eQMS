@@ -193,6 +193,8 @@ QMS_VIGILANCE_DEADLINES = {
 QMS_REQUIRE_INDEPENDENT_APPROVAL = True
 # generate_pms_activities creates activities this many days before they are due.
 QMS_PMS_HORIZON_DAYS = 30
+# generate_pms_activities also raises planned internal audits this many days before they are due.
+QMS_AUDIT_HORIZON_DAYS = 30
 # Minimum retention of records and obsolete documents after closure or withdrawal (ISO 13485
 # 4.2.5). The retention period is the longer of this and the device's expected lifetime.
 QMS_RETENTION_MIN_YEARS = 2
@@ -266,6 +268,9 @@ QMS_SOUP_REVIEW_DAYS = 35          # SOUP anomaly lists reviewed at least monthl
 # Risk matrix: score = severity (1-5) x probability (1-5).
 QMS_RISK_ACCEPTABLE_MAX = 4        # score <= 4: acceptable
 QMS_RISK_UNACCEPTABLE_MIN = 10     # score >= 10: unacceptable; in between: reduce as far as possible
+# DCB0129: the Clinical Safety Officer signs a clinical safety review of each hazard before QA
+# accepts its residual risk, and the two signers must be different people.
+QMS_RISK_CSO_SIGNOFF = os.environ.get("QMS_RISK_CSO_SIGNOFF", "true").lower() not in ("0", "false", "no")
 
 # --- Authentication and single sign-on -----------------------------------------
 AUTHENTICATION_BACKENDS = [

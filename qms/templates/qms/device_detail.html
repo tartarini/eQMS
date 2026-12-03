@@ -215,6 +215,7 @@
       {% if errors %}<p class="small"><strong>Must fix before approval</strong></p><ul class="blockers">{% for c in errors %}<li>§{{ c.section }}: {{ c.message }}</li>{% endfor %}</ul>{% endif %}
       {% if warnings %}<details><summary class="small"><strong>Warnings</strong></summary><ul class="small" style="padding-left:18px">{% for c in warnings %}<li>§{{ c.section }}: {{ c.message }}</li>{% endfor %}</ul></details>{% endif %}
       <div class="actions" style="margin-top:12px">
+        <a class="btn secondary" href="{% url 'qms:conformity_checklist' device.code %}">Conformity checklist</a>
         <a class="btn secondary" href="{% url 'qms:techfile_preview' device.code %}" target="_blank" rel="noopener">Preview</a>
         <form method="post" action="{% url 'qms:techfile_generate' device.code %}">{% csrf_token %}<button class="btn">Generate package</button></form>
       </div>

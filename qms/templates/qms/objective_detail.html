@@ -1,0 +1,36 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ o.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small">Quality objective · {{ o.device.name|default:"QMS-wide" }}</p>
+<h1>{{ o.ref }} {{ o.title }}</h1>
+<p class="small muted"><span class="badge {% if o.status == 'met' %}done{% elif o.status == 'not_met' %}bad{% endif %}">{{ o.get_status_display }}</span>
+  · Owner: {{ o.owner|default:"unassigned" }}
+  {% if o.next_review %}· Next review {% if o.review_overdue %}<span class="badge bad">{{ o.next_review|date:"d M Y" }}</span>{% else %}{{ o.next_review|date:"d M Y" }}{% endif %}{% endif %}</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Details</h2>{% if o.status != "retired" %}<a class="btn secondary" href="{% url 'qms:objective_edit' o.ref %}">Edit</a>{% endif %}
+      </div>
+      <table>
+        <tr><th style="width:35%">Quality policy commitment</th><td style="white-space:pre-wrap">{{ o.policy_link|default:"—" }}</td></tr>
+        <tr><th>How it is measured</th><td style="white-space:pre-wrap">{{ o.measure }}</td></tr>
+        <tr><th>Target</th><td>{{ o.target }}</td></tr>
+        <tr><th>Reviewed every</th><td>{{ o.review_period_months }} months</td></tr>
+        <tr><th>Latest result</th><td style="white-space:pre-wrap">{{ o.latest_result|default:"Not reviewed yet." }}</td></tr>
+      </table>
+    </div>
+    {% include "qms/_audit.html" %}
+  </div>
+  <div>
+    {% if o.status != "retired" %}
+    <div class="panel">
+      <h2 style="margin-top:0">Review progress <span class="badge warn">signature</span></h2>
+      <p class="small muted">QA or top management, usually at management review.</p>
+      <form method="post">{% csrf_token %}{{ review_form.as_p }}<button class="btn">Sign review</button></form>
+    </div>
+    {% endif %}
+    {% include "qms/_signatures.html" %}
+  </div>
+</div>
+{% endblock %}

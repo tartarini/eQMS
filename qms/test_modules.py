@@ -192,6 +192,11 @@ class RiskTests(Base):
         c.verification_evidence = "Test report TR-12"
         c.verified = True
         c.save()
+        with self.assertRaisesMessage(TransitionError, "Clinical Safety Officer"):
+            services.accept_hazard(h, self.qa, PW)
+        cso = make_user("cso", wf.CLINICAL_SAFETY)
+        DeviceMembership.objects.create(device=self.device, user=cso)
+        services.signoff_hazard(h, cso, PW, "Clinically acceptable")
         services.accept_hazard(h, self.qa, PW, "Residual risk acceptable")
         h.refresh_from_db()
         self.assertEqual(h.status, "accepted")
@@ -214,7 +219,8 @@ class RiskTests(Base):
         self.assertIn("benefit-risk", " ".join(services.hazard_acceptance_blockers(h)))
         h.benefit_risk_rationale = "Earlier detection outweighs residual risk"
         h.save()
-        self.assertEqual(services.hazard_acceptance_blockers(h), [])
+        self.assertEqual(services._risk_ready_blockers(h), [])
+        self.assertEqual(len(services.hazard_acceptance_blockers(h)), 1)  # the CSO's review
 
     def test_record_hazard_links_are_audited(self):
         h = self._hazard()

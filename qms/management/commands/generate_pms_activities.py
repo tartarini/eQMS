@@ -1,10 +1,11 @@
 from django.core.management.base import BaseCommand
 
-from qms.services import generate_pms_activities
+from qms.services import generate_pms_activities, generate_planned_audits
 
 
 class Command(BaseCommand):
-    help = "Create PMS Activity records for schedules due soon. Safe to run daily (e.g. cron)."
+    help = ("Create PMS Activity records for schedules due soon, and Internal Audit records for "
+            "the audit programme. Safe to run daily (e.g. cron).")
 
     def add_arguments(self, parser):
         parser.add_argument("--horizon-days", type=int, default=None,
@@ -15,3 +16,7 @@ class Command(BaseCommand):
         for r in created:
             self.stdout.write(f"Created {r.ref}: {r.title}")
         self.stdout.write(self.style.SUCCESS(f"{len(created)} PMS activities created."))
+        audits = generate_planned_audits(horizon_days=horizon_days)
+        for r in audits:
+            self.stdout.write(f"Created {r.ref}: {r.title}")
+        self.stdout.write(self.style.SUCCESS(f"{len(audits)} planned internal audits created."))
