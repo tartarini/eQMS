@@ -58,7 +58,7 @@ class Device(AuditedModel):
                "uk_classification", "us_classification",
                "classification_rule", "software_safety_class", "basic_udi_di", "manufacturer",
                "uk_responsible_person", "approved_body", "regulatory_status", "markets",
-               "standards_applied", "current_version", "software_items", "owner_id", "active",
+               "standards_applied", "current_version", "software_items", "active",
                "operator_roles", "expected_lifetime_years", "development_route"]
 
     name = models.CharField(max_length=120, unique=True)
@@ -109,13 +109,17 @@ class Device(AuditedModel):
     software_items = models.TextField(
         "Software items", blank=True,
         help_text="The device's main software items (IEC 62304 architecture), one per line.")
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
-                              on_delete=models.PROTECT, related_name="owned_devices")
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["name"]
+
+    @property
+    def owners(self) -> list:
+        """The device's SaMD owners: active team members flagged as owner."""
+        return [m.user for m in self.memberships.filter(active=True, owner=True)
+                .select_related("user").order_by("user__username")]
 
     def __str__(self):
         return self.name
@@ -167,7 +171,7 @@ class Device(AuditedModel):
 class DeviceMembership(AuditedModel):
     """A person on a device's team, with their roles on that device. People can be on any
     number of teams, with different roles on each."""
-    AUDITED = ["device_id", "user_id", "active", "roles", "note"]
+    AUDITED = ["device_id", "user_id", "active", "roles", "note", "owner"]
 
     device = models.ForeignKey(Device, on_delete=models.PROTECT, related_name="memberships")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
@@ -179,6 +183,12 @@ class DeviceMembership(AuditedModel):
                   "Officer, Device admin.")
     note = models.CharField(max_length=200, blank=True,
                             help_text="Responsibility on this device, e.g. 'Lead developer'.")
+    # SaMD owner: accountable for the device. A device can have several owners, and an owner
+    # holds whatever roles they have on the team; ownership itself grants no permissions.
+    owner = models.BooleanField(
+        "SaMD owner", default=False,
+        help_text="Accountable for this device. A device can have several owners; each keeps "
+                  "their roles.")
     added_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

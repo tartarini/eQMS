@@ -297,6 +297,7 @@ def build_outline(device: Device, data: dict, checks: list, meta: dict) -> list:
         ("UK Responsible Person / authorised representative", device.uk_responsible_person),
         ("Approved / notified body", device.approved_body),
         ("Markets", device.markets),
+        ("SaMD owners", ", ".join(u.get_full_name() or u.get_username() for u in device.owners)),
         ("Regulatory status", device.get_regulatory_status_display()),
     ]))
     h2("Supporting documents")

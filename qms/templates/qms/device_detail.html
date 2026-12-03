@@ -133,7 +133,7 @@
         <tr><th>Our role</th><td class="operator-roles">{% for label in device.operator_role_labels %}<span class="badge">{{ label }}</span> {% empty %}<span class="muted">Not set.{% if is_qa %} Set it under Edit.{% endif %}</span>{% endfor %}{% if organisation %} <span class="small muted">as <a href="{% url 'qms:organisation' %}">{{ organisation.name }}</a></span>{% endif %}</td></tr>
         <tr><th>Manufacturer</th><td style="white-space:pre-wrap">{{ device.manufacturer|default:"—" }}</td></tr>
         <tr><th>UK Responsible Person / authorised rep.</th><td style="white-space:pre-wrap">{{ device.uk_responsible_person|default:"—" }}</td></tr>
-        <tr><th>Owner</th><td>{{ device.owner|default:"—" }}</td></tr>
+        <tr><th>SaMD owners</th><td>{% for u in device.owners %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">None.{% if can_manage_team %} Mark owners in the team below.{% endif %}</span>{% endfor %}</td></tr>
       </table>
     </div>
 
@@ -147,7 +147,7 @@
         <tr><th style="min-width:170px">Person</th><th>Roles on {{ device.code }}</th><th>Responsibility</th>{% if can_manage_team %}<th></th>{% endif %}</tr>
         {% for m, form, org in team %}
         <tr><td>{{ m.user.get_full_name|default:m.user.username }}<br><span class="small muted">{{ m.user.email|default:m.user.username }}</span></td>
-          <td class="small">{% for r in m.role_list %}<span class="badge">{{ r }}</span> {% empty %}<span class="muted">No role</span>{% endfor %}
+          <td class="small">{% if m.owner %}<span class="badge done">SaMD owner</span> {% endif %}{% for r in m.role_list %}<span class="badge">{{ r }}</span> {% empty %}<span class="muted">No role</span>{% endfor %}
             {% if org %}<br><span class="muted" title="Set by an administrator; applies on every device this person can see">Organisation-wide: {{ org|join:", " }}</span>{% endif %}</td>
           <td class="small">{{ m.note|default:"—" }}</td>
           {% if can_manage_team %}<td style="width:1%;white-space:nowrap">
@@ -175,6 +175,7 @@
           <div style="flex:1;min-width:180px"><span class="label-row"><label for="{{ team_form.note.id_for_label }}">Responsibility (optional)</label>{% help_icon team_form.note %}</span>{{ team_form.note }}</div>
         </div>
         <div style="margin-top:8px"><span class="label-row"><label>Roles on {{ device.code }}</label>{% help_icon team_form.roles %}</span><div class="checks">{{ team_form.roles }}</div></div>
+        <div style="margin-top:8px"><label class="small">{{ team_form.owner }} SaMD owner</label>{% help_icon team_form.owner %}</div>
         <button class="btn secondary" style="margin-top:8px">Add to team</button>
       </form>
       </details>

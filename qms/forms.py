@@ -299,6 +299,7 @@ class RolesField(forms.MultipleChoiceField):
 class TeamMemberForm(forms.Form):
     user = forms.ModelChoiceField(queryset=None, label="Person")
     roles = RolesField()
+    owner = forms.BooleanField(required=False, label="SaMD owner")
     note = forms.CharField(max_length=200, required=False, label="Responsibility (optional)")
 
     def __init__(self, *args, device=None, **kwargs):
@@ -312,6 +313,7 @@ class TeamMemberForm(forms.Form):
 class TeamRolesForm(forms.Form):
     roles = RolesField(required=False,
                        help_text="Untick every role to keep someone on the team with no role.")
+    owner = forms.BooleanField(required=False, label="SaMD owner")
     note = forms.CharField(max_length=200, required=False, label="Responsibility (optional)")
 
 
@@ -339,7 +341,7 @@ class DeviceForm(forms.ModelForm):
 
     class Meta:
         model = Device
-        fields = ["name", "code", "owner", "current_version", "regulatory_status", "development_route",
+        fields = ["name", "code", "current_version", "regulatory_status", "development_route",
                   "markets",
                   "operator_roles",
                   "description", "intended_purpose", "intended_users", "patient_population",

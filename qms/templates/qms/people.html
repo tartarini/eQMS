@@ -14,7 +14,7 @@
       <tr>
         {% if forloop.first %}<td rowspan="{{ row.memberships|length }}"><strong>{{ row.user.get_full_name|default:row.user.username }}</strong><br><span class="small muted">{{ row.user.username }}</span></td>{% endif %}
         <td>{{ item.m.device.name }} <span class="small muted">({{ item.m.device.code }})</span></td>
-        <td>{{ item.m.role_list|join:", "|default:"No role" }}</td>
+        <td>{% if item.m.owner %}<span class="badge done">SaMD owner</span> {% endif %}{{ item.m.role_list|join:", "|default:"No role" }}</td>
         <td class="small">{{ item.m.note|default:"" }}</td>
         {% if add_forms %}<td style="width:1%;white-space:nowrap">
           {% if item.manage %}

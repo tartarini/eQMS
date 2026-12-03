@@ -6,7 +6,7 @@ After you sign in, **Your devices** lists the devices whose team you're on, with
 
 To switch to another device, click **Devices** in the top bar and **Open** another one. The device menu at the left of the top bar does the same from any page. **Work across all my devices** (or **All devices** in the menu) shows everything you can see; every list has a **Device** column so you can always tell them apart.
 
-If you're only a Device admin on a device, you can manage its team but there's no **Open** button: working in its QMS needs the Engineer, QA or Clinical Safety Officer role.
+If you're only a Device admin on a device, you can manage its team but there's no **Open** button: working in its QMS needs a working role: Engineer, QA, Clinical Safety Officer, Regulatory affairs or Top management.
 
 ## Your organisation and its roles
 
@@ -32,12 +32,19 @@ Each device has a team, shown on its page under **Team**. You can be on as many 
 - People with **All-device access** (for example the head of quality or an auditor) see every device and the full **Audit** page.
 - A **QMS admin** (set by an administrator in Admin) manages the application overall: they see every device and can manage every device's team, without being on it. A QMS admin holds no working role and signs nothing.
 - **Device admins and QA on a team** invite people, add existing users, change roles and remove members. Removing someone keeps their past records and signatures.
-- The person who creates a device joins its team as QA and Device admin. A device always keeps at least one member, and at least one Device admin or QA.
+- The person who creates a device joins its team as QA, Device admin and SaMD owner. A device always keeps at least one member, and at least one Device admin or QA.
 - A record's linked hazards must belong to the same device, even if you're on several teams.
+
+
+## SaMD owners
+
+A device can have several **SaMD owners**: the people accountable for it, for example a clinical lead and a technical lead. An owner is a team member with the **SaMD owner** box ticked, and keeps every role they hold, so one owner might also be QA and another an Engineer and Clinical Safety Officer. Ownership gives no extra permissions and signs nothing by itself: what an owner can approve depends on their roles.
+
+Device admins and QA on the team tick or untick **SaMD owner** when adding someone or under **Change** beside them (not for themselves). Owners are listed on the device page and in section 1 of the technical file, and every change is in the audit trail.
 
 ## Roles on each device
 
-Everyone on a team has their own roles on that device: Engineer, QA, Clinical Safety Officer and Device admin, in any combination. The same person can hold different roles on another device. See [Roles](/help/getting-started/#roles) for what each one can do.
+Everyone on a team has their own roles on that device: Engineer, QA, Clinical Safety Officer, Regulatory affairs, Top management and Device admin, in any combination. The same person can hold different roles on another device. See [Roles](/help/getting-started/#roles) for what each one can do.
 
 To change someone's roles (Device admin or QA on the device):
 

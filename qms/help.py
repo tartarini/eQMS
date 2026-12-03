@@ -448,9 +448,12 @@ FIELD_HELP = {
         "user": ("Person", "Someone who already has a SAMD_QMS account and isn't on this team "
                  "yet. To add someone new, use Invite people instead."),
         "roles": ("Roles on this device", "What they can do on this device only: Engineer, QA, "
-                  "Clinical Safety Officer, and Device admin (invites people and manages this "
-                  "team). Tick as many as apply; they can hold different roles on other "
-                  "devices."),
+                  "Clinical Safety Officer, Regulatory affairs, Top management, and Device "
+                  "admin (invites people and manages this team). Tick as many as apply; they "
+                  "can hold different roles on other devices."),
+        "owner": ("SaMD owner", "Tick if this person is accountable for the device. A device "
+                  "can have several owners, and an owner keeps every role they hold; being an "
+                  "owner gives no extra permissions or approvals."),
         "note": ("Responsibility", "Optional: their responsibility on this device, for example "
                  "\"Clinical safety\" or \"Lead developer\"."),
     }),
@@ -458,6 +461,9 @@ FIELD_HELP = {
         "roles": ("Roles on this device", "Tick the roles this person holds on this device. "
                   "Changes take effect immediately and are in the audit trail. You can't change "
                   "your own roles, and a device always keeps at least one Device admin or QA."),
+        "owner": ("SaMD owner", "Tick if this person is accountable for the device. A device "
+                  "can have several owners, each with any roles. Changes are in the audit "
+                  "trail; you can't change your own ownership."),
         "note": ("Responsibility", "Optional: their responsibility on this device."),
     }),
     "invitation": ("devices", "Invitation fields", {
@@ -483,7 +489,6 @@ FIELD_HELP = {
                            "organisation's name and address if it is empty."),
         "code": ("Code", "A short unique code shown in lists, emails and technical file names, "
                  "for example HRT1. Letters and numbers only; it cannot easily be changed."),
-        "owner": ("Owner", "The person accountable for the device's quality records."),
         "current_version": ("Current software version", "The version currently released or "
                             "under investigation."),
         "development_route": ("Documentation route", "Greenfield if the device is still in development and its documentation starts now. Retrofit if it already exists and its documentation is reconstructed. The route sets which approver gates appear on My tasks."),
