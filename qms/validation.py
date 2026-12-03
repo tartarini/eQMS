@@ -197,10 +197,18 @@ REQUIREMENTS = [
       "test_teams.TeamTests.test_training_for_device_documents_goes_to_the_team"], []),
 
     ("URS-50", "Risk", "Residual risk can only be accepted when scored, controlled, verified "
-     "and, if above acceptable, justified; acceptance is signed and locks the hazard.", "H",
+     "and, if above acceptable, justified; acceptance is signed and locks the hazard. A change "
+     "to an accepted hazard reopens it with a recorded reason, so QA accepts the changed risk again.", "H",
      ["test_modules.RiskTests.test_acceptance_rules",
       "test_modules.RiskTests.test_alarp_residual_needs_benefit_risk",
-      "test_modules.RiskTests.test_matrix"], ["PQ-06"]),
+      "test_modules.RiskTests.test_matrix",
+      "test_hazard_edit.HazardEditTests.test_open_hazard_changes_in_place_without_a_reason",
+      "test_hazard_edit.HazardEditTests.test_accepted_hazard_needs_a_reason_and_nothing_changes_without_one",
+      "test_hazard_edit.HazardEditTests.test_changing_an_accepted_hazard_reopens_it_and_audits_the_reason",
+      "test_hazard_edit.HazardEditTests.test_retired_hazard_cannot_be_changed",
+      "test_hazard_edit.HazardEditTests.test_detail_offers_edit_for_accepted_but_not_retired",
+      "test_hazard_edit.HazardEditTests.test_someone_outside_the_device_cannot_edit"
+     ], ["PQ-06"]),
 
     ("URS-55", "Suppliers", "Supplier approval needs a signed QA evaluation; SOUP anomaly "
      "reviews are tracked.", "M",
@@ -700,6 +708,37 @@ REQUIREMENTS = [
       "test_product_name.ProductNameUseTests.test_help_text_uses_the_name",
       "test_product_name.ProductNameUseTests.test_a_name_with_html_characters_is_escaped_in_help",
       "test_product_name.ProductNameUseTests.test_notification_subject_uses_the_name"],
+     []),
+    ("URS-130", "Devices", "A QMS admin or QA creates a device from the web. An administrator can also create the"
+     "first device from the command line for a named account, which becomes its QA and Device"
+     "admin with the standard PMS schedule. A duplicate name or code, or an unknown or"
+     "inactive account, is refused and nothing is created.", "M",
+     ["test_devices.FirstDeviceTests.test_qms_admin_creates_the_first_device_on_the_web",
+      "test_devices.FirstDeviceTests.test_engineer_and_device_admin_without_qa_cannot_create",
+      "test_devices.FirstDeviceTests.test_command_creates_device_with_note",
+      "test_devices.FirstDeviceTests.test_command_refuses_duplicates_and_unknown_actor"],
+     []),
+    ("URS-131", "Access", "A QMS admin edits a person's first and last name, sign-in email address and"
+     "organisation-wide roles. Nobody changes their own organisation-wide roles, superusers"
+     "are not edited here, an email address used by another active account is refused, and"
+     "every change is audited with the old and new values.", "H",
+     ["test_people.PersonEditTests.test_only_qms_admins_can_open_or_save",
+      "test_people.PersonEditTests.test_admin_edits_name_email_and_roles_and_it_is_audited",
+      "test_people.PersonEditTests.test_sign_in_email_follows_the_change",
+      "test_people.PersonEditTests.test_email_already_used_by_another_account_is_refused",
+      "test_people.PersonEditTests.test_nobody_changes_their_own_organisation_roles",
+      "test_people.PersonEditTests.test_superusers_are_not_edited_here",
+      "test_people.PersonEditTests.test_people_page_offers_edit_to_qms_admins_only"],
+     []),
+    ("URS-132", "Access", "A signed-in session ends after a set period without activity (30 minutes by default, set"
+     "by QMS_SESSION_IDLE_MINUTES). Before it ends, the page asks whether to continue or log"
+     "out, and continuing restarts the period. A session that ends this way returns the person"
+     "to sign-in with a notice.", "H",
+     ["test_session.SessionKeepAliveTests.test_keep_alive_needs_a_signed_in_session",
+      "test_session.SessionKeepAliveTests.test_keep_alive_reports_the_idle_limit_and_restarts_the_clock",
+      "test_session.SessionPromptSettingsTests.test_signed_in_pages_carry_the_configured_times",
+      "test_session.SessionPromptSettingsTests.test_signed_out_pages_have_no_prompt",
+      "test_session.SessionPromptSettingsTests.test_login_explains_an_idle_sign_out"],
      []),
 ]
 
