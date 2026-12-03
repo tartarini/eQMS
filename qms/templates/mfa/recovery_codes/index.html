@@ -1,0 +1,50 @@
+{% extends "mfa/recovery_codes/base.html" %}
+{% load i18n allauth static %}
+{% comment %}
+Overrides allauth's recovery codes page. The two actions are separate buttons in separate
+sections, and the replace action is labelled as destructive, so it is not mistaken for a download.
+The textarea and checkbox keep their ids, which recovery_codes.js relies on.
+{% endcomment %}
+{% block content %}
+    {% element h1 %}
+        {% translate "Recovery codes" %}
+    {% endelement %}
+    {% element p %}
+        {% blocktranslate count unused_count=unused_codes|length %}There is {{ unused_count }} out of {{ total_count }} recovery codes available.{% plural %}There are {{ unused_count }} out of {{ total_count }} recovery codes available.{% endblocktranslate %}
+        {% translate "Use a code to sign in if you cannot use your authenticator app. Each code works once." %}
+    {% endelement %}
+    {% if can_view_codes %}
+        {% element field id="recovery_codes" type="textarea" rows=unused_codes|length readonly=True %}
+            {% slot label %}
+                {% translate "Unused codes" %}
+            {% endslot %}
+            {# djlint:off #}
+{% slot value %}{% for code in unused_codes %}{% if forloop.counter0 %}
+{% endif %}{{ code }}{% endfor %}{% endslot %}
+            {# djlint:on #}
+        {% endelement %}
+    {% endif %}
+    {% if can_download_codes %}
+        {% url 'mfa_download_recovery_codes' as download_url %}
+        <section style="margin-top:20px">
+            <h2 style="font-size:1.1em">{% translate "Keep a copy" %}</h2>
+            <p>{% translate "Save the unused codes above to a text file. Your codes do not change." %}</p>
+            <a class="btn" href="{{ download_url }}">{% translate "Download unused codes" %}</a>
+        </section>
+    {% endif %}
+    {% if can_generate_codes %}
+        {% url 'mfa_generate_recovery_codes' as generate_url %}
+        <section style="margin-top:28px;padding-top:16px;border-top:1px solid #ddd">
+            <h2 style="font-size:1.1em">{% translate "Replace all codes" %}</h2>
+            <p>{% translate "This creates a new set of codes and cancels every code you have now. Use it only if you have lost your codes. Download the new set straight away." %}</p>
+            <a class="btn" href="{{ generate_url }}" style="background:#a4262c">{% translate "Replace all codes…" %}</a>
+        </section>
+    {% endif %}
+    {% if MFA_RECOVERY_CODES_SHOW_ONCE and can_view_codes %}
+        {% element field type="checkbox" id="codes_saved" %}
+            {% slot label %}
+                {% translate "I have saved my recovery codes" %}
+            {% endslot %}
+        {% endelement %}
+    {% endif %}
+{% endblock content %}
