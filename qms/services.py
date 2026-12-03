@@ -542,6 +542,18 @@ def reopen_hazard(hazard: Hazard, user, comment: str):
     return hazard
 
 
+def reopen_for_change(hazard: Hazard, user, reason: str):
+    """Changing an accepted hazard reopens it, so QA must accept the changed risk again. Any
+    team member on the device may make the change; the reason is recorded with the reopening."""
+    errors = _device_error(user, hazard.device)
+    require(errors, hazard.status == "accepted", "Only an accepted hazard needs reopening.")
+    require(errors, bool(reason.strip()), "Give the reason for changing it.")
+    if errors:
+        raise TransitionError(errors)
+    _set_hazard_status(hazard, "open", user, f"Reopened to change it: {reason.strip()}")
+    return hazard
+
+
 def retire_hazard(hazard: Hazard, user, secret: str, comment: str):
     errors = _device_error(user, hazard.device) + _role_error(user, [wf.QA], hazard.device)
     require(errors, hazard.status != "retired", "Already retired.")

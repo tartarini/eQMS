@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -44,16 +45,33 @@ def hazard_create(request):
 
 @qms_member
 def hazard_edit(request, ref):
+    """Edit a hazard. Changing an accepted hazard reopens it first, so QA accepts the changed
+    risk again; retired hazards can't be changed."""
     h = get_object_or_404(Hazard, ref=ref)
     require_access(request, h.device)
-    if h.is_locked:
-        messages.error(request, f"{h.ref} is {h.status}; reopen it to make changes.")
+    if h.status == "retired":
+        messages.error(request, f"{h.ref} is retired; it can't be changed.")
         return redirect("qms:hazard_detail", ref=ref)
+    accepted = h.status == "accepted"
     form = HazardForm(request.POST or None, instance=h, user=request.user)
     if request.method == "POST" and form.is_valid():
-        if run(request, form.save, success="Saved."):
+        reason = form.cleaned_data.get("change_reason", "")
+
+        def save_change():
+            with transaction.atomic():
+                if accepted:
+                    services.reopen_for_change(h, request.user, reason)
+                form.save()
+            return True
+
+        if run(request, save_change,
+               success="Saved. The hazard is reopened; QA must accept it again." if accepted
+               else "Saved."):
             return redirect("qms:hazard_detail", ref=ref)
-    return form_page(request, form, f"Edit {h.ref}", reverse("qms:hazard_detail", args=[ref]))
+    intro = ("This hazard is accepted. Saving reopens it, and QA must accept the changed risk "
+             "again. The reason is kept in the audit trail." if accepted else "")
+    return form_page(request, form, f"Edit {h.ref}", reverse("qms:hazard_detail", args=[ref]),
+                     intro=intro)
 
 
 @qms_member

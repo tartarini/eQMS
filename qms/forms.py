@@ -244,6 +244,13 @@ class HazardForm(DeviceScopedForm, forms.ModelForm):
                   "probability_residual", "benefit_risk_rationale"]
         widgets = _widgets(fields)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.status == "accepted":
+            self.fields["change_reason"] = forms.CharField(
+                label="Reason for the change", widget=forms.Textarea(attrs={"rows": 2}),
+                help_text="Saving reopens the hazard. QA must accept the changed risk again.")
+
 
 class RiskControlForm(DeviceScopedForm, forms.ModelForm):
     class Meta:
