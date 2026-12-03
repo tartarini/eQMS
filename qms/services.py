@@ -211,6 +211,19 @@ def setup_device_pms(device, today: date = None) -> list:
     return created
 
 
+def create_device(actor, device, note="Created the device"):
+    """Save a new device, make ``actor`` its QA and Device admin, and give it the standard PMS
+    schedule. Used by Devices > New device and by the create_device command, so both leave the
+    same records and audit trail."""
+    from .models import DeviceMembership
+    with transaction.atomic():
+        device.save(_actor=actor)
+        creator = DeviceMembership(device=device, user=actor, note=note)
+        creator.set_roles([wf.QA, wf.DEVICE_ADMIN])
+        creator.save(_actor=actor)
+        return setup_device_pms(device)
+
+
 # --- document control ---------------------------------------------------------------
 
 def _set_version_status(version, status, actor, comment="", **fields):

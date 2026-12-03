@@ -166,6 +166,30 @@ trail. It does not give access to the Django admin; that still needs `createsupe
 scripts/remote.sh -e production manage create_qms_admin <username> --email <address>
 ```
 
+### The first device
+
+Nobody can hold a working role until a device exists, and creating a device needs a role on one.
+So create the first device once, after the first QMS admin, by either of two routes. Both leave the
+same records and audit trail: the account that creates the device becomes its QA and Device admin,
+and the device gets the standard PMS schedule.
+
+**Web.** The QMS admin signs in and chooses **Devices → New device** (QA can do this too). Enter the
+name and the short code, then save. The other particulars can follow.
+
+**Command line.** Use this when the web form cannot be used. Run it from your workstation:
+
+```bash
+scripts/remote.sh -e production manage create_device --name "PredicTTE" --code PTTE \
+  --actor <username> --note "First device, Change Request CR-001"
+```
+
+The command changes nothing if the name or code already exists, or if the account is unknown or
+inactive. Check the name and code before you run it. To correct them later, edit the device in the
+app, so the change is audited. Do not load demo data (`make demo`, `seed_qms --demo`) on production.
+
+Then add the people who will work on the device from its team page, and give each one a working
+role (Engineer, QA or Clinical Safety Officer) on it.
+
 ### Working on the server day to day
 
 `scripts/remote.sh` wraps the routine SSH work. It finds the server in

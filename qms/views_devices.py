@@ -16,7 +16,8 @@ from .access import (SESSION_DEVICE_KEY, accessible_devices, current_device, for
                      qms_member, require_access, run, team_member)
 from .forms import DeviceForm, OrganisationForm, SignForm, TeamMemberForm, TeamRolesForm
 from .invitations import device_invitations
-from .roles import can_manage_team, device_roles, may_change_device_admin, org_roles
+from .roles import (can_manage_team, device_roles, is_qms_admin, may_change_device_admin,
+                    org_roles)
 from .models import (AuditEvent, Device, DeviceMembership, Organisation, Signature, StageGate,
                      TechnicalFileBuild)
 
@@ -88,19 +89,17 @@ def device_list(request):
         "can_open_all": sum(r["can_open"] for r in rows) > 1})
 
 
-@qms_member
+@team_member
 def device_create(request):
-    if not services.user_has_role(request.user, [wf.QA]):
-        messages.error(request, "Requires role: QA.")
+    # QA creates devices, and so does a QMS admin, who may not hold a working role yet. This is
+    # the web route; `manage.py create_device` does the same from the command line.
+    if not (services.user_has_role(request.user, [wf.QA]) or is_qms_admin(request.user)):
+        messages.error(request, "Requires role: QA or QMS admin.")
         return redirect("qms:device_list")
     form = DeviceForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         device = form.save(commit=False)
-        device.save(_actor=request.user)
-        creator = DeviceMembership(device=device, user=request.user, note="Created the device")
-        creator.set_roles([wf.QA, wf.DEVICE_ADMIN])
-        creator.save(_actor=request.user)
-        schedules = services.setup_device_pms(device)
+        schedules = services.create_device(request.user, device)
         request.session[SESSION_DEVICE_KEY] = device.pk
         messages.success(request, f"{device.name} added with {len(schedules)} PMS activities "
                                   "scheduled. It is now your selected device.")

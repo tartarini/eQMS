@@ -226,6 +226,9 @@ the password at a prompt, so the password does not end up in the shell history:
 scripts/remote.sh -e production manage create_qms_admin <username> --email <address>
 ```
 
+Next, create the first device, by the web or the command line: see
+[the first device](deployment.md#the-first-device).
+
 Run it from your workstation, in the repository. Use `-e production` as well. `remote.sh` shows the
 host name and asks you to type it before the command runs. Then sign in at the address you chose
 in section 1 (`https://qms.example.org/` or `https://qms.example.org/qms/`). The first sign-in

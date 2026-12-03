@@ -613,8 +613,9 @@ still uses. Technical file section 1 shows the organisation, its SRN and its rol
 `completeness_checks` warns while a device has no role. The roles are recorded only: they don't
 change workflows or which checks apply. Traced to URS-74.
 
-**New devices.** Creating a device (QA only) calls `services.setup_device_pms`, which copies
-`DEFAULT_PMS_SCHEDULES`. Edit those defaults, or the device's schedules in the admin.
+**New devices.** Creating a device (QA or a QMS admin) goes through `services.create_device`, which
+saves the device, makes the actor its QA and Device admin, and calls `services.setup_device_pms`
+(which copies `DEFAULT_PMS_SCHEDULES`). The web form and `manage.py create_device` both use it. Edit those defaults, or the device's schedules in the admin.
 
 **Software items.** Each device lists its own software items (`Device.software_items`, one per
 line), from its IEC 62304 architecture. `Record`, `Hazard` and `SoupItem` store the item's name in
