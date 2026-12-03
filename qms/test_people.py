@@ -115,3 +115,97 @@ class PeopleTests(TestCase):
         self.login(self.eng_a)
         resp = self.client.get(reverse("qms:people"))
         self.assertIn(self.head, [p["user"] for p in resp.context["org_people"]])
+
+
+class PersonEditTests(TestCase):
+    """People > Edit: a QMS admin changes a person's name, sign-in email and organisation-wide roles."""
+
+    def setUp(self):
+        self.admin = user("boss", wf.QMS_ADMIN)
+        self.eng = user("eng", wf.ENGINEER)
+        self.target = user("target", wf.ENGINEER)
+        self.target.first_name, self.target.email = "Old", "old@example.org"
+        self.target.save()
+        self.device = Device.objects.create(name="Device A", code="DA")
+        DeviceMembership.objects.create(device=self.device, user=self.target, roles=wf.ENGINEER)
+
+    def url(self, person):
+        return reverse("qms:person_edit", args=[person.pk])
+
+    def payload(self, person, **overrides):
+        data = {"first_name": person.first_name, "last_name": person.last_name,
+                "email": person.email, "org_roles": sorted(
+                    person.groups.filter(name__in=wf.ROLES + (wf.ALL_DEVICES, wf.QMS_ADMIN))
+                    .values_list("name", flat=True))}
+        data.update(overrides)
+        return data
+
+    def test_only_qms_admins_can_open_or_save(self):
+        self.client.force_login(self.eng)
+        self.assertRedirects(self.client.get(self.url(self.target)), reverse("qms:people"))
+        resp = self.client.post(self.url(self.target), self.payload(self.target, first_name="Hacked"))
+        self.assertRedirects(resp, reverse("qms:people"))
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.first_name, "Old")
+
+    def test_admin_edits_name_email_and_roles_and_it_is_audited(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(self.url(self.target), self.payload(
+            self.target, first_name="New", last_name="Person", email="new@example.org",
+            org_roles=[wf.QA, wf.ALL_DEVICES]))
+        self.assertRedirects(resp, reverse("qms:people"))
+        self.target.refresh_from_db()
+        self.assertEqual((self.target.first_name, self.target.last_name), ("New", "Person"))
+        self.assertEqual(self.target.email, "new@example.org")
+        self.assertEqual(set(self.target.groups.filter(name__in=wf.ROLES + (wf.ALL_DEVICES,))
+                             .values_list("name", flat=True)), {wf.QA, wf.ALL_DEVICES})
+        event = AuditEvent.objects.filter(object_type="Person", object_ref="target").latest("id")
+        self.assertEqual(event.actor_name, "boss")
+        self.assertEqual(event.changes["first_name"], ["Old", "New"])
+        self.assertEqual(event.changes["email"], ["old@example.org", "new@example.org"])
+        self.assertEqual(event.changes["organisation_roles"], [wf.ENGINEER, f"{wf.ALL_DEVICES}, {wf.QA}"])
+
+    def test_sign_in_email_follows_the_change(self):
+        from allauth.account.models import EmailAddress
+        EmailAddress.objects.create(user=self.target, email="old@example.org", verified=True, primary=True)
+        self.client.force_login(self.admin)
+        self.client.post(self.url(self.target), self.payload(self.target, email="new@example.org"))
+        self.assertTrue(EmailAddress.objects.filter(user=self.target, email="new@example.org",
+                                                    primary=True).exists())
+        self.assertFalse(EmailAddress.objects.filter(user=self.target, email="old@example.org",
+                                                     primary=True).exists())
+
+    def test_email_already_used_by_another_account_is_refused(self):
+        other = user("other", wf.QA)
+        other.email = "taken@example.org"
+        other.save()
+        self.client.force_login(self.admin)
+        resp = self.client.post(self.url(self.target), self.payload(self.target, email="TAKEN@example.org"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "already uses this email address")
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.email, "old@example.org")
+
+    def test_nobody_changes_their_own_organisation_roles(self):
+        self.client.force_login(self.admin)
+        self.client.post(self.url(self.admin), self.payload(self.admin, first_name="Boss",
+                                                            org_roles=[]))
+        self.assertTrue(self.admin.groups.filter(name=wf.QMS_ADMIN).exists())
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.first_name, "Boss")
+
+    def test_superusers_are_not_edited_here(self):
+        root = User.objects.create_superuser("root", "root@example.org", PW)
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.get(self.url(root)), reverse("qms:people"))
+
+    def test_people_page_offers_edit_to_qms_admins_only(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("qms:people"))
+        self.assertTrue(resp.context["can_edit_people"])
+        self.assertIn(self.target, [a["user"] for a in resp.context["accounts"]])
+        self.assertContains(resp, self.url(self.target))
+        self.client.force_login(self.eng)
+        resp = self.client.get(reverse("qms:people"))
+        self.assertFalse(resp.context["can_edit_people"])
+        self.assertNotContains(resp, self.url(self.target))

@@ -105,6 +105,7 @@ PAGE_HELP = {
     "device_edit": ("devices", "add-a-device"),
     "set_device": ("devices", "choose-a-device"),
     "people": ("devices", "people"),
+    "person_edit": ("devices", "people"),
     "document_export": ("documents", "import-and-export"),
     "document_import": ("documents", "import-and-export"),
     "set_role": ("devices", "acting-as-one-role"),

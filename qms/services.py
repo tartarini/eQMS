@@ -400,6 +400,50 @@ def assign_training_for_version(version: DocumentVersion) -> list:
     return created
 
 
+# The organisation-wide roles the People page sets: the working and device-admin roles, plus
+# All-device access and the QMS admin group.
+ORG_GROUPS = tuple(wf.ROLES) + (wf.ALL_DEVICES, wf.QMS_ADMIN)
+
+
+def update_person(actor, person, *, first_name, last_name, email, org_roles):
+    """Change a person's name, sign-in email address and organisation-wide roles (People > Edit).
+    Each change is recorded in the audit trail; role changes resync training. Returns the
+    changes made, as {field: [before, after]}, or an empty dict if nothing changed."""
+    from allauth.account.models import EmailAddress
+    from django.contrib.auth.models import Group
+    changes = {}
+    with transaction.atomic():
+        for field, value in (("first_name", first_name), ("last_name", last_name),
+                             ("email", email)):
+            before = getattr(person, field)
+            if before != value:
+                changes[field] = [before, value]
+                setattr(person, field, value)
+        if changes:
+            person.save(update_fields=list(changes))
+        if "email" in changes:
+            # Keep allauth's record in step, so single sign-on still matches this address.
+            EmailAddress.objects.filter(user=person, primary=True).exclude(
+                email__iexact=email).update(primary=False)
+            EmailAddress.objects.update_or_create(
+                user=person, email=email, defaults={"verified": True, "primary": True})
+        before_roles = set(person.groups.filter(name__in=ORG_GROUPS)
+                           .values_list("name", flat=True))
+        after_roles = set(org_roles)
+        if before_roles != after_roles:
+            if before_roles - after_roles:
+                person.groups.remove(*Group.objects.filter(name__in=before_roles - after_roles))
+            for name in sorted(after_roles - before_roles):
+                person.groups.add(Group.objects.get_or_create(name=name)[0])
+            changes["organisation_roles"] = [", ".join(sorted(before_roles)),
+                                             ", ".join(sorted(after_roles))]
+            sync_training()
+        if changes:
+            AuditEvent.log("update", actor=actor, object_type="Person",
+                           object_ref=person.get_username(), changes=changes)
+    return changes
+
+
 def sync_training() -> list:
     """Assign any missing training, e.g. for people who joined a role after a document went live."""
     created = []

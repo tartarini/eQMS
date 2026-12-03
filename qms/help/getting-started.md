@@ -45,7 +45,7 @@ Roles are held **per device**: you can be QA on one device and an Engineer on an
 
 Things that belong to no device, such as QMS-wide procedures and suppliers, need the role on any of your devices: for example QA on any device can evaluate a supplier.
 
-An administrator can also give someone a role **organisation-wide** in Admin, for example a head of quality who is QA on every device they can see. **All-device access** is not a working role: it lets someone, such as the head of quality or an auditor, see every device and the full audit trail.
+A QMS admin can also give someone a role **organisation-wide** on the **People** page, for example a head of quality who is QA on every device they can see. **All-device access** is not a working role: it lets someone, such as the head of quality or an auditor, see every device and the full audit trail.
 
 ## Connected accounts
 

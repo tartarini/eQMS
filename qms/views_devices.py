@@ -1,6 +1,7 @@
 from collections import Counter
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
@@ -14,7 +15,8 @@ from . import doc_route, services, tasks, techfile
 from . import workflow as wf
 from .access import (SESSION_DEVICE_KEY, accessible_devices, current_device, form_page,
                      qms_member, require_access, run, team_member)
-from .forms import DeviceForm, OrganisationForm, SignForm, TeamMemberForm, TeamRolesForm
+from .forms import (DeviceForm, OrganisationForm, PersonForm, SignForm, TeamMemberForm,
+                    TeamRolesForm)
 from .invitations import device_invitations
 from .roles import (can_manage_team, device_roles, is_qms_admin, may_change_device_admin,
                     org_roles)
@@ -314,11 +316,57 @@ def people(request):
         .distinct().order_by("username")
         if not u.is_superuser
     ]
+    can_edit = is_qms_admin(viewer)
+    accounts = []
+    if can_edit:
+        for u in (get_user_model().objects.filter(is_active=True, is_superuser=False)
+                  .prefetch_related("groups").order_by("username")):
+            held = {g.name for g in u.groups.all()} & set(services.ORG_GROUPS)
+            accounts.append({"user": u, "roles": [r for r in services.ORG_GROUPS if r in held]})
     return render(request, "qms/people.html", {
         "people": sorted(people_rows.values(), key=lambda r: r["user"].username),
         "add_forms": add_forms, "org_people": org_people,
-        "devices": devices,
+        "devices": devices, "can_edit_people": can_edit, "accounts": accounts,
     })
+
+
+@team_member
+def person_edit(request, pk):
+    """A QMS admin edits a person's name, sign-in email address and organisation-wide roles.
+    Roles on a device are set on that device's team, from the device page or People."""
+    person = get_object_or_404(get_user_model(), pk=pk, is_active=True)
+    if not is_qms_admin(request.user):
+        messages.error(request, "Only a QMS admin can edit people's details and "
+                                "organisation-wide roles.")
+        return redirect("qms:people")
+    if person.is_superuser:
+        messages.error(request, "Superuser accounts are set up by the server administrator.")
+        return redirect("qms:people")
+    own = person.pk == request.user.pk
+    current = set(person.groups.filter(name__in=services.ORG_GROUPS)
+                  .values_list("name", flat=True))
+    initial = {"first_name": person.first_name, "last_name": person.last_name,
+               "email": person.email, "org_roles": sorted(current)}
+    if request.method == "POST":
+        form = PersonForm(request.POST, initial=initial, person=person, own_account=own)
+        if form.is_valid():
+            data = form.cleaned_data
+            changes = services.update_person(
+                request.user, person, first_name=data["first_name"].strip(),
+                last_name=data["last_name"].strip(), email=data["email"],
+                org_roles=set(data["org_roles"]))
+            if changes:
+                messages.success(request, f"Saved changes to {person.get_full_name() or person.username}.")
+            else:
+                messages.success(request, "Nothing changed.")
+            return redirect("qms:people")
+    else:
+        form = PersonForm(initial=initial, person=person, own_account=own)
+    return form_page(request, form, f"Edit {person.get_full_name() or person.username}",
+                     reverse("qms:people"),
+                     intro=f"Username: {person.username}. Every change is recorded in the audit "
+                           "trail with who made it and when. Roles on a device are set on that "
+                           "device's team.")
 
 
 @qms_member

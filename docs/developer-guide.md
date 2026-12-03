@@ -117,7 +117,7 @@ qms/
   test_ops.py           health check, scheduler and alerts (8 tests)
   test_help.py          every page and form field has help; help pages and icons (11 tests)
   test_tasks.py         task board, approver gates: order, signed approval, notifications (13 tests)
-  test_people.py        the People page: who can see and change which team (9 tests)
+  test_people.py        the People page: team changes, and People > Edit (name, email, org-wide roles; 16 tests)
   test_role_lens.py     "Acting as": narrowing, refusal of unheld roles, functions panel (8 tests)
   test_doc_exchange.py  export, import, git sync, review reminders (18 tests)
   test_roles.py         roles per device, Device admin, team pages, the 0004 migration (16 tests)

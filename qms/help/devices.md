@@ -44,7 +44,7 @@ To change someone's roles (Device admin or QA on the device):
 1. Open the device and find them under **Team**.
 2. Click **Change**, tick the roles they should hold on this device, and click **Save roles**.
 
-The change takes effect straight away, and training required for their new roles is assigned. You can't change your own roles: ask another Device admin or QA. Roles held organisation-wide are shown under the person's name; only an administrator can change those, in Admin.
+The change takes effect straight away, and training required for their new roles is assigned. You can't change your own roles: ask another Device admin or QA. Roles held organisation-wide are shown under the person's name; a QMS admin changes those on the **People** page (see below).
 
 To add someone who already has an account, use **Add someone who already has an account** under the team, choose the person and their roles, and click **Add to team**.
 
@@ -263,7 +263,9 @@ when the underlying record, document or gate changes.
 
 ## People
 
-**People** lists everyone on the teams of the devices you can see, with their roles on each device. It also lists people who hold an organisation-wide role (set by an administrator in Admin); those are read-only here.
+**People** lists everyone on the teams of the devices you can see, with their roles on each device. Device admins and QA can manage each device's team from here, as described below.
+
+A **QMS admin** also sees **Accounts and organisation-wide roles**: every active account, with its email address and the roles that apply on every device. Click **Edit** to change the person's first and last name, their sign-in email address, and their organisation-wide roles (QA, Engineer, Clinical Safety Officer, Device admin, All-device access or QMS admin). Everyone else sees those roles, read-only.
 
 Device admins and QA on a device can, for each person on that device's team:
 
@@ -271,7 +273,7 @@ Device admins and QA on a device can, for each person on that device's team:
 - **Remove from team:** this revokes their access to the device. Their past records and signatures are kept.
 - **Add a person:** choose someone with an account who is not yet on the team, then their roles and responsibility.
 
-You can't change your own roles, and a device must keep at least one Device admin or QA on its team. Every change is recorded in the audit trail with who made it and when.
+You can't change your own roles, and a device must keep at least one Device admin or QA on its team. Nobody can change their own organisation-wide roles. Every change is recorded in the audit trail with who made it and when.
 
 Only a **QMS admin** can add, change or remove the **Device admin** role. A Device admin can still manage the other roles and the people on the team, but cannot appoint another Device admin or remove one. The same applies to invitations and account requests.
 
