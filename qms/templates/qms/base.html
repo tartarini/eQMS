@@ -93,6 +93,10 @@
   .help-topics dt { font-weight:600; margin-top:10px; } .help-topics dd { margin:2px 0 0; color:var(--muted); }
   @media (max-width: 720px) { .help-layout { grid-template-columns:1fr; }
     .panel > table, .panel > form > table { display:block; overflow-x:auto; } }
+  /* idle sign-out prompt */
+  #session-dialog[hidden] { display:none; }
+  #session-dialog { position:fixed; inset:0; background:#1d1d1bcc; display:flex; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  #session-dialog .panel { max-width:420px; width:100%; margin:0; box-shadow:0 6px 24px #0004; }
 </style>
 </head>
 <body>
@@ -150,5 +154,90 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="site">{{ qms_copyright }} · {{ product_name }} v{{ qms_version }} ({{ qms_commit_short }})</footer>
+{% if user.is_authenticated %}
+{# Idle sign-out: before the session expires, ask whether to continue or log out. Activity in any #}
+{# tab of this browser counts (the last-activity time is shared through localStorage, holding only #}
+{# a timestamp). While the person is active the page pings the server, so the server session and #}
+{# this prompt stay in step. Settings: QMS_SESSION_IDLE_MINUTES and QMS_SESSION_WARNING_MINUTES. #}
+<div id="session-timeout" hidden data-idle="{{ session_idle_seconds }}" data-warn="{{ session_warning_seconds }}" data-keepalive="{% url 'qms:session_keepalive' %}" data-login="{% url 'login' %}?timeout=1"></div>
+<div id="session-dialog" role="alertdialog" aria-modal="true" aria-labelledby="session-title" aria-describedby="session-text" hidden>
+  <div class="panel">
+    <h2 id="session-title" style="margin-top:0">Still there?</h2>
+    <p id="session-text">You have been inactive for a while. You will be signed out in <strong id="session-countdown">0:00</strong> unless you continue.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button type="button" class="btn" id="session-continue">Continue working</button>
+      <button type="button" class="btn secondary" id="session-logout">Log out</button>
+    </div>
+  </div>
+</div>
+<form id="session-logout-form" method="post" action="{% url 'logout' %}" hidden>{% csrf_token %}</form>
+<script>
+(function () {
+  var config = document.getElementById('session-timeout');
+  var dialog = document.getElementById('session-dialog');
+  var countdown = document.getElementById('session-countdown');
+  var idleMs = Number(config.dataset.idle) * 1000;
+  var warnMs = Number(config.dataset.warn) * 1000;
+  var KEY = 'qms-last-activity';
+  var lastTouch = Date.now();   // this tab's latest activity, used if localStorage is unavailable
+  var lastPing = Date.now();
+
+  function stored() {
+    try { return Number(window.localStorage.getItem(KEY)) || 0; } catch (e) { return 0; }
+  }
+  function lastActivity() { return Math.max(lastTouch, stored()); }
+  function recordActivity() {
+    lastTouch = Date.now();
+    try { window.localStorage.setItem(KEY, String(lastTouch)); } catch (e) { /* private window */ }
+  }
+  function leave() { window.location.href = config.dataset.login; }
+  function keepAlive() {
+    lastPing = Date.now();
+    return fetch(config.dataset.keepalive, {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+      .then(function (r) { if (!r.ok || r.redirected) { leave(); } })
+      .catch(function () { /* offline for a moment: the next activity tries again */ });
+  }
+  function activity() {
+    if (!dialog.hidden) { return; }           // while the prompt is up, only its buttons count
+    var now = Date.now();
+    if (now - lastActivity() < 5000) { return; }  // scrolling fires constantly; limit the writes
+    recordActivity();
+    if (now - lastPing > 30000) { keepAlive(); }
+  }
+  function clock(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var sec = s % 60;
+    return Math.floor(s / 60) + ':' + (sec < 10 ? '0' : '') + sec;
+  }
+  function check() {
+    var idle = Date.now() - lastActivity();
+    if (idle >= idleMs) { leave(); return; }
+    if (warnMs > 0 && idle >= idleMs - warnMs) {
+      countdown.textContent = clock(idleMs - idle);
+      if (dialog.hidden) {
+        dialog.hidden = false;
+        document.getElementById('session-continue').focus();
+      }
+    } else {
+      dialog.hidden = true;
+    }
+  }
+
+  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (name) {
+    document.addEventListener(name, activity, {capture: true, passive: true});
+  });
+  document.getElementById('session-continue').addEventListener('click', function () {
+    recordActivity();
+    dialog.hidden = true;
+    keepAlive();
+  });
+  document.getElementById('session-logout').addEventListener('click', function () {
+    document.getElementById('session-logout-form').submit();
+  });
+  recordActivity();                 // the page was just served, so the session was just refreshed
+  setInterval(check, 1000);
+}());
+</script>
+{% endif %}
 </body>
 </html>

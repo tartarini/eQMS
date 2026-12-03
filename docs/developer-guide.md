@@ -460,6 +460,8 @@ the media directory publicly.
 | `QMS_BASE_URL` | env, `http://127.0.0.1:8000` | Absolute links in emails |
 | `QMS_SSO_ALLOWED_DOMAINS` | env, empty | Domains allowed to self-create via SSO |
 | `QMS_PIN_REAUTH_MINUTES` | `15` | Window after login for SSO users to set a PIN |
+| `QMS_SESSION_IDLE_MINUTES` | `30` | Signed-in people are logged out after this many minutes without activity (5 to 1440). Any request restarts the clock. Env; Ansible: `qms_session_idle_minutes` |
+| `QMS_SESSION_WARNING_MINUTES` | `2` | Minutes before that logout when each page asks "Still there?" with Continue and Log out. `0` = no prompt, log out only. Must be less than the idle minutes. Env; Ansible: `qms_session_warning_minutes` |
 
 Environment variables: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`,
 `DJANGO_MEDIA_ROOT`, `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USER`,

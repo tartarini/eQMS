@@ -63,6 +63,13 @@ def product(request):
     return {"product_name": settings.QMS_PRODUCT_NAME}
 
 
+def session_timeout(request):
+    """Idle-logout settings for the sign-out prompt in base.html, and the login page's notice."""
+    return {"session_idle_seconds": settings.SESSION_COOKIE_AGE,
+            "session_warning_seconds": settings.QMS_SESSION_WARNING_MINUTES * 60,
+            "session_idle_minutes": settings.QMS_SESSION_IDLE_MINUTES}
+
+
 def admin_link(request):
     """Show the header's Admin link to staff only where admin answers (see admin_access)."""
     from .admin_access import admin_allowed

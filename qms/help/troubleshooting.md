@@ -20,6 +20,8 @@
 | "Needs independent sign-off" | You wrote this record or version. Ask another QA member to approve it. |
 | "Signature failed" | Re-enter your password, or your signing PIN if you set one; the PIN replaces your password for signing. |
 | Can't set a signing PIN | Sign out and in again, then set it within 15 minutes. |
+| "Still there?" appears | You have been inactive for a while. Choose **Continue working** to stay signed in, or **Log out**. Unsaved text is lost if you log out or the countdown ends, so choose Continue first. |
+| Signed out without warning, or "You were signed out after … minutes" | Your session ended after a period without activity. Sign in again; anything you had not saved is lost. |
 | "Choose one of the device's software items" | Pick an item from the suggestions. If the right one is missing, ask QA to add it on the device page. |
 | "Locked against edits" | The record is closed. Raise a new record and link it. |
 | "Integrity check failed" on a file | The stored file has changed since upload. Tell QA immediately; don't use the file. |

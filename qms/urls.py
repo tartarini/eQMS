@@ -1,12 +1,13 @@
 from django.urls import path
 
 from . import (views, views_access, views_devices, views_docs, views_help, views_inbox,
-               views_invitations, views_risk)
+               views_invitations, views_risk, views_session)
 
 app_name = "qms"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),  # the landing page when not signed in
+    path("session/keepalive/", views_session.session_keepalive, name="session_keepalive"),
     # Account requests (open: captcha, then single sign-on; then the request and its review)
     path("request-access/", views_access.access_request, name="access_request"),
     path("request-access/details/", views_access.access_request_details,
