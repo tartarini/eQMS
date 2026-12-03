@@ -81,4 +81,8 @@
     RedirectMatch 301 ^@URL_PREFIX@$ @URL_PREFIX@/
     ProxyPass @URL_PREFIX@/ http://app:8000/ retry=0
     ProxyPassReverse @URL_PREFIX@/ http://app:8000/
+    # Django's admin builds its CSS and JavaScript links without the prefix, so they arrive as
+    # /static/... Serve them here too, or the admin pages render unstyled.
+    ProxyPass /static/ http://app:8000/static/ retry=0
+    ProxyPassReverse /static/ http://app:8000/static/
 </VirtualHost>
