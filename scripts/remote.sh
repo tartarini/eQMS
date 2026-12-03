@@ -20,7 +20,8 @@
 #   tunnel               Django admin through SSH at https://localhost:8443/admin/
 #   offsite-backup       copy backups off-site now (also runs nightly), then show the log
 #
-# The server is the first host under [ENV] in deploy/ansible/inventory.ini. Override with
+# The server is the first host under [ENV] in the site folder's inventory.ini (QMS_SITE_DIR,
+# default ../samd_shef_configuration). Override with
 # QMS_REMOTE_HOST, QMS_REMOTE_USER (default qmsdeploy), QMS_REMOTE_PORT (22),
 # QMS_REMOTE_DIR (/opt/samd_qms), QMS_REMOTE_DOMAIN (default: the host name).
 # On production, commands that can change data ask for confirmation (QMS_YES=1 skips it).
@@ -41,11 +42,16 @@ done
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
 
 inventory_host() {
-  local inv="$ROOT/deploy/ansible/inventory.ini"
+  local inv="${QMS_SITE_DIR:-$ROOT/../samd_shef_configuration}/inventory.ini"
   [[ -f "$inv" ]] || return 0
+  # The address is ansible_host when the line sets one (as Ansible does), else the first column.
   awk -v env="[$ENV_NAME]" '
     /^\[/ { in_env = ($1 == env); next }
-    in_env && NF && $1 !~ /^[#;]/ { print $1; exit }' "$inv"
+    in_env && NF && $1 !~ /^[#;]/ {
+      host = $1
+      for (i = 2; i <= NF; i++) if ($i ~ /^ansible_host=/) host = substr($i, 14)
+      print host; exit
+    }' "$inv"
 }
 
 HOST="${QMS_REMOTE_HOST:-$(inventory_host)}"
@@ -57,8 +63,8 @@ BACKUP_HOST_DIR="${QMS_REMOTE_BACKUPS:-/var/backups/samd_qms}"
 COMPOSE="docker compose --project-directory $DIR -f $DIR/compose.prod.yaml"
 
 need_host() {
-  [[ -n "$HOST" ]] || die "no host for '$ENV_NAME'. Copy deploy/ansible/inventory.example.ini to \
-inventory.ini and set it, or set QMS_REMOTE_HOST."
+  [[ -n "$HOST" ]] || die "no host for '$ENV_NAME'. Copy deploy/ansible/site.example to \
+../samd_shef_configuration (or QMS_SITE_DIR), set inventory.ini there, or set QMS_REMOTE_HOST."
 }
 
 # Run a command on the server. -t gives a terminal (for shells, logs and prompts).
@@ -84,14 +90,17 @@ case "$command" in
   status)
     on_server "set -e
       echo '== containers'; $COMPOSE ps
-      echo; echo '== health'; curl -fsS --max-time 10 https://$DOMAIN/healthz || echo 'healthz FAILED'
+      prefix=\$(sed -n 's/^QMS_URL_PREFIX=//p' $DIR/.env)
+      echo; echo '== health'; curl -fsS --max-time 10 https://$DOMAIN\$prefix/healthz || echo 'healthz FAILED'
       echo; echo '== disk'; df -h / $BACKUP_HOST_DIR | sed 1d
       echo; echo '== last deployments'; tail -n 5 $DIR/DEPLOYMENTS.log 2>/dev/null || echo 'none yet'
       echo; echo '== off-site backups'; tail -n 3 $DIR/OFFSITE.log 2>/dev/null || echo 'never run'"
     ;;
   health)
     need_host
-    curl -fsS --max-time 10 "https://$DOMAIN/healthz"; echo
+    # The public path prefix (QMS_URL_PREFIX, e.g. /qms) is read from the server's .env.
+    prefix="$(on_server "sed -n 's/^QMS_URL_PREFIX=//p' $DIR/.env")"
+    curl -fsS --max-time 10 "https://$DOMAIN$prefix/healthz"; echo
     ;;
   logs)
     on_server -t "$COMPOSE logs -f --tail=200 $(quote_args "$@")"
@@ -141,7 +150,8 @@ case "$command" in
     # admin included, as https://localhost:8443 on its loopback interface only, and sshd
     # allows forwarding to that port only. Local port 8443 must be free.
     need_host
-    echo "Admin for $ENV_NAME: https://localhost:8443/admin/  (Ctrl-C closes the tunnel)"
+    prefix="$(on_server "sed -n 's/^QMS_URL_PREFIX=//p' $DIR/.env")"
+    echo "Admin for $ENV_NAME: https://localhost:8443$prefix/admin/  (Ctrl-C closes the tunnel)"
     echo "The certificate is self-signed: accept the browser warning for localhost."
     ssh -N -o ExitOnForwardFailure=yes -p "$PORT" -L 127.0.0.1:8443:127.0.0.1:8443 "$USER_@$HOST"
     ;;

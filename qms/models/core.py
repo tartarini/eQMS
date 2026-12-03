@@ -123,7 +123,10 @@ class AuditEvent(models.Model):
         raise ImmutableError("Audit events cannot be deleted.")
 
     @classmethod
-    def log(cls, action, record=None, obj=None, actor=None, changes=None, comment=""):
+    def log(cls, action, record=None, obj=None, actor=None, changes=None, comment="",
+            object_type="", object_ref=""):
+        """Append an event. ``object_type``/``object_ref`` name things that are not models with
+        audit_type/audit_ref, such as a person's account (People > Edit)."""
         actor = actor if actor is not None else get_current_user()
         if actor is not None and not getattr(actor, "is_authenticated", False):
             actor = None
@@ -133,8 +136,8 @@ class AuditEvent(models.Model):
         changes = json.loads(json.dumps(changes or {}, cls=QMSJSONEncoder))
         return cls.objects.create(
             record=record,
-            object_type=(obj.audit_type if obj is not None else ""),
-            object_ref=(obj.audit_ref if obj is not None else ""),
+            object_type=(obj.audit_type if obj is not None else object_type),
+            object_ref=(obj.audit_ref if obj is not None else object_ref),
             actor=actor, actor_name=(actor.get_username() if actor else "system"),
             action=action, changes=changes, comment=comment,
         )

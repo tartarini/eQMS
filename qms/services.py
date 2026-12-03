@@ -11,9 +11,9 @@ from django.utils import timezone
 
 from . import notifications
 from . import workflow as wf
-from .models import (AuditEvent, Document, DocumentVersion, Hazard, PMSSchedule, Record,
-                     Signature, Supplier, TrainingAssignment, TrainingRequirement, add_months,
-                     verify_signing_credential)
+from .models import (AuditEvent, Document, DocumentLink, DocumentVersion, Hazard, PMSSchedule,
+                     Record, Signature, Supplier, TrainingAssignment, TrainingRequirement,
+                     add_months, verify_signing_credential)
 
 
 class TransitionError(Exception):
@@ -211,6 +211,19 @@ def setup_device_pms(device, today: date = None) -> list:
     return created
 
 
+def create_device(actor, device, note="Created the device"):
+    """Save a new device, make ``actor`` its QA and Device admin, and give it the standard PMS
+    schedule. Used by Devices > New device and by the create_device command, so both leave the
+    same records and audit trail."""
+    from .models import DeviceMembership
+    with transaction.atomic():
+        device.save(_actor=actor)
+        creator = DeviceMembership(device=device, user=actor, note=note)
+        creator.set_roles([wf.QA, wf.DEVICE_ADMIN])
+        creator.save(_actor=actor)
+        return setup_device_pms(device)
+
+
 # --- document control ---------------------------------------------------------------
 
 def _set_version_status(version, status, actor, comment="", **fields):
@@ -336,6 +349,34 @@ def obsolete_document(document: Document, user, secret: str, comment: str):
 
 # --- training -------------------------------------------------------------------------
 
+def link_versions(source: DocumentVersion, target: DocumentVersion, link_type: str,
+                  user) -> DocumentLink:
+    """Link ``source`` to ``target``, any version of any document the person can see. The
+    person must be on the source document's device team (any QMS member for QMS-wide ones)."""
+    from .access import can_access
+    errors = _device_error(user, source.document.device)
+    require(errors, target.document.device is None or can_access(user, target.document.device),
+            "Choose a document you can see.")
+    require(errors, source.pk != target.pk, "A version cannot be linked to itself.")
+    require(errors, not DocumentLink.objects.filter(
+        source=source, target=target, link_type=link_type).exists(),
+        "That link already exists.")
+    if errors:
+        raise TransitionError(errors)
+    return DocumentLink.objects.create(source=source, target=target, link_type=link_type,
+                                       created_by=user)
+
+
+def unlink_versions(link: DocumentLink, user) -> None:
+    """Remove a link, only while the version it starts from is a draft or in review."""
+    errors = _device_error(user, link.source.document.device)
+    require(errors, link.removable,
+            f"{link.source} is {link.source.get_status_display().lower()}; its links are locked.")
+    if errors:
+        raise TransitionError(errors)
+    link.delete()
+
+
 def _required_users(document):
     """People holding a required role: on the document's device, or anywhere for a QMS-wide
     document."""
@@ -357,6 +398,50 @@ def assign_training_for_version(version: DocumentVersion) -> list:
             created.append(assignment)
             notifications.training_assigned(assignment)
     return created
+
+
+# The organisation-wide roles the People page sets: the working and device-admin roles, plus
+# All-device access and the QMS admin group.
+ORG_GROUPS = tuple(wf.ROLES) + (wf.ALL_DEVICES, wf.QMS_ADMIN)
+
+
+def update_person(actor, person, *, first_name, last_name, email, org_roles):
+    """Change a person's name, sign-in email address and organisation-wide roles (People > Edit).
+    Each change is recorded in the audit trail; role changes resync training. Returns the
+    changes made, as {field: [before, after]}, or an empty dict if nothing changed."""
+    from allauth.account.models import EmailAddress
+    from django.contrib.auth.models import Group
+    changes = {}
+    with transaction.atomic():
+        for field, value in (("first_name", first_name), ("last_name", last_name),
+                             ("email", email)):
+            before = getattr(person, field)
+            if before != value:
+                changes[field] = [before, value]
+                setattr(person, field, value)
+        if changes:
+            person.save(update_fields=list(changes))
+        if "email" in changes:
+            # Keep allauth's record in step, so single sign-on still matches this address.
+            EmailAddress.objects.filter(user=person, primary=True).exclude(
+                email__iexact=email).update(primary=False)
+            EmailAddress.objects.update_or_create(
+                user=person, email=email, defaults={"verified": True, "primary": True})
+        before_roles = set(person.groups.filter(name__in=ORG_GROUPS)
+                           .values_list("name", flat=True))
+        after_roles = set(org_roles)
+        if before_roles != after_roles:
+            if before_roles - after_roles:
+                person.groups.remove(*Group.objects.filter(name__in=before_roles - after_roles))
+            for name in sorted(after_roles - before_roles):
+                person.groups.add(Group.objects.get_or_create(name=name)[0])
+            changes["organisation_roles"] = [", ".join(sorted(before_roles)),
+                                             ", ".join(sorted(after_roles))]
+            sync_training()
+        if changes:
+            AuditEvent.log("update", actor=actor, object_type="Person",
+                           object_ref=person.get_username(), changes=changes)
+    return changes
 
 
 def sync_training() -> list:
@@ -454,6 +539,18 @@ def reopen_hazard(hazard: Hazard, user, comment: str):
     if errors:
         raise TransitionError(errors)
     _set_hazard_status(hazard, "open", user, comment)
+    return hazard
+
+
+def reopen_for_change(hazard: Hazard, user, reason: str):
+    """Changing an accepted hazard reopens it, so QA must accept the changed risk again. Any
+    team member on the device may make the change; the reason is recorded with the reopening."""
+    errors = _device_error(user, hazard.device)
+    require(errors, hazard.status == "accepted", "Only an accepted hazard needs reopening.")
+    require(errors, bool(reason.strip()), "Give the reason for changing it.")
+    if errors:
+        raise TransitionError(errors)
+    _set_hazard_status(hazard, "open", user, f"Reopened to change it: {reason.strip()}")
     return hazard
 
 

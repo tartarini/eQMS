@@ -1,6 +1,6 @@
 {% extends "qms/base.html" %}
 {% load qms_help %}
-{% block title %}{{ h.ref }} – SAMD_QMS{% endblock %}
+{% block title %}{{ h.ref }} – {{ product_name }}{% endblock %}
 {% block content %}
 <p class="muted small"><a href="{% url 'qms:device_detail' h.device.code %}">{{ h.device.name }}</a> · Hazard</p>
 <h1>{{ h.ref }} · {{ h.title }}</h1>
@@ -11,7 +11,7 @@
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <h2 style="margin:0">Analysis</h2>
-        {% if not h.is_locked %}<a class="btn secondary" href="{% url 'qms:hazard_edit' h.ref %}">Edit</a>{% endif %}
+        {% if h.status != "retired" %}<a class="btn secondary" href="{% url 'qms:hazard_edit' h.ref %}">Edit</a>{% if h.status == "accepted" %} <span class="small muted">Saving reopens it for QA to accept again.</span>{% endif %}{% endif %}
       </div>
       <table>
         <tr><th style="width:35%">Hazard</th><td style="white-space:pre-wrap">{{ h.hazard }}</td></tr>

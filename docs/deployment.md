@@ -8,7 +8,12 @@ Everything needed to build, run, provision, deploy and back it up is code in thi
 | Development (your laptop) | Docker Compose: app with live reload, PostgreSQL 16, Mailpit mail catcher | `compose.yaml`, `deploy/env/dev.env` |
 | Staging and production (one Linux server each) | Docker Compose: Apache (HTTPS), certbot (Let's Encrypt), app (gunicorn), scheduler, PostgreSQL 16 | `deploy/compose.prod.yaml`, `deploy/apache/` |
 | Server set-up and releases | Ansible over SSH | `deploy/ansible/` |
+| Site settings and secrets for each server | Inventory, `group_vars/`, `host_vars/` and the encrypted vault, in the site folder outside this repository | `../samd_shef_configuration` (template: `deploy/ansible/site.example/`) |
 | Build, test, OQ evidence, image | GitHub Actions → GitHub Container Registry | `.github/workflows/ci.yml` |
+
+Which guide to read: for a new server, [Deploying on a Linux VM](deploy-linux-vm.md). For everyday
+development and releases, [Developing and releasing](developing-and-releasing.md). This page is the
+reference for the running stack. The [documentation index](README.md) lists every guide.
 
 ```mermaid
 flowchart LR
@@ -54,8 +59,10 @@ Microsoft accept `localhost` over HTTP for testing).
 
 ### Without Docker (virtualenv, e.g. in PyCharm)
 
-`scripts/local.sh` sets up and runs the app in `.venv` with SQLite and emails printed to the
-console. It needs Python 3.12 or newer (3.13 matches production).
+`scripts/local.sh` runs the app in `.venv`, with PostgreSQL 16 from docker compose as its database
+(the same engine as production; started automatically, so Docker must be running) and emails
+printed to the console. It needs Python 3.12 or newer (3.13 matches production). For SQLite
+instead, set `DATABASE_URL=sqlite:///db.sqlite3` in `.env.local`.
 
 ```bash
 scripts/local.sh setup            # .venv, requirements, Chromium, .env.local, migrate, demo data
@@ -67,12 +74,15 @@ scripts/local.sh oq "Your Name"   # OQ evidence in ./oq_evidence
 scripts/local.sh jobs             # the daily jobs once: PMS activities, reminders, audit check
 scripts/local.sh check            # system checks and missing migrations
 scripts/local.sh manage createsuperuser
-scripts/local.sh reset            # delete db.sqlite3 and ./media
+scripts/local.sh migrate          # apply pending migrations (backs up first; also runs after git pull)
+scripts/local.sh backup           # back up the local database and uploads to backups/local/
+scripts/local.sh restore DIR      # restore a backup folder, then migrate it (see developing-and-releasing.md)
+scripts/local.sh reset            # empty the local database and delete ./media (backs up first)
 ```
 
-Local settings live in `.env.local` (created by `setup`, not committed). To get closer to
-production without running the app in Docker, start only the database and mail catcher with
-`docker compose up -d db mail` and uncomment `DATABASE_URL` and the `DJANGO_EMAIL_*` lines there.
+Local settings live in `.env.local` (created by `setup`, not committed). `DATABASE_URL` there
+selects the database. For emails in a mail catcher instead of the console, start it with
+`docker compose up -d mail` and uncomment the `DJANGO_EMAIL_*` lines there.
 
 In PyCharm, use `.venv/bin/python` as the project interpreter and a Django server (or
 `manage.py runserver`) run configuration with the `.env.local` values as its environment.
@@ -115,17 +125,25 @@ developing locally and releasing to staging and production, see
 ### First-time set-up
 
 ```bash
-cd deploy/ansible
-cp inventory.example.ini inventory.ini            # set your server names
+# From the repository root. The site folder holds this server's settings and secrets and is not
+# part of the repository: keep it in a private git repository or in a backup.
+cp -r deploy/ansible/site.example ../samd_shef_configuration
+cd ../samd_shef_configuration
+$EDITOR inventory.ini            # set your server names
 $EDITOR group_vars/qms/vars.yml                   # domain, emails, image, SSO client ids, admin_ssh_keys
 cp vault.example.yml group_vars/qms/vault.yml     # secrets
 $EDITOR group_vars/qms/vault.yml
 echo 'a long random passphrase' > ~/.samd_qms_vault_pass && chmod 600 ~/.samd_qms_vault_pass
 ansible-vault encrypt group_vars/qms/vault.yml    # commit only the encrypted file
-cd ../..
+cd -                                              # back to the repository root
 make provision ENV=staging
 make deploy ENV=staging VERSION=1.0.0
 ```
+
+The site folder is `../samd_shef_configuration`, beside the repository by default, and every Ansible path in
+this guide (`inventory.ini`, `group_vars/`, `host_vars/`) is relative to it. To keep it elsewhere,
+set `QMS_SITE_DIR` for each `make` command, for example
+`QMS_SITE_DIR=~/qms-site make deploy ENV=staging VERSION=1.0.0`.
 
 `provision.yml` installs Docker from Docker's repository, configures log rotation, creates the
 deploy user (SSH keys only) and directories, hardens SSH (no passwords, no root login), enables
@@ -139,10 +157,43 @@ ssh qmsdeploy@qms.example.org
 cd /opt/samd_qms && docker compose -f compose.prod.yaml exec app python manage.py createsuperuser
 ```
 
+A QMS admin manages SAMD_QMS overall and is the only one who can appoint Device admins. Create
+one with the command below. It asks for the password at a prompt (nothing is written to the
+shell history), puts the account in the QMS admin group, and records the creation in the audit
+trail. It does not give access to the Django admin; that still needs `createsuperuser`.
+
+```bash
+scripts/remote.sh -e production manage create_qms_admin <username> --email <address>
+```
+
+### The first device
+
+Nobody can hold a working role until a device exists, and creating a device needs a role on one.
+So create the first device once, after the first QMS admin, by either of two routes. Both leave the
+same records and audit trail: the account that creates the device becomes its QA and Device admin,
+and the device gets the standard PMS schedule.
+
+**Web.** The QMS admin signs in and chooses **Devices → New device** (QA can do this too). Enter the
+name and the short code, then save. The other particulars can follow.
+
+**Command line.** Use this when the web form cannot be used. Run it from your workstation:
+
+```bash
+scripts/remote.sh -e production manage create_device --name "PredicTTE" --code PTTE \
+  --actor <username> --note "First device, Change Request CR-001"
+```
+
+The command changes nothing if the name or code already exists, or if the account is unknown or
+inactive. Check the name and code before you run it. To correct them later, edit the device in the
+app, so the change is audited. Do not load demo data (`make demo`, `seed_qms --demo`) on production.
+
+Then add the people who will work on the device from its team page, and give each one a working
+role (Engineer, QA or Clinical Safety Officer) on it.
+
 ### Working on the server day to day
 
 `scripts/remote.sh` wraps the routine SSH work. It finds the server in
-`deploy/ansible/inventory.ini` (first host under `[staging]` or `[production]`) and logs in as
+`inventory.ini` in the site folder (first host under `[staging]` or `[production]`) and logs in as
 the deploy user (`qmsdeploy`), so your SSH key must be in `admin_ssh_keys`. Staging is the
 default; add `-e production` for production, which asks you to type the host name before any
 command that can change data.
@@ -159,6 +210,7 @@ scripts/remote.sh fetch-backup 20261109T023000Z-scheduled   # copy one to ./back
 scripts/remote.sh offsite-backup             # copy backups off-site now
 scripts/remote.sh -e production tunnel       # Django admin at https://localhost:8443/admin/
 scripts/remote.sh -e production createsuperuser
+scripts/remote.sh -e production manage create_qms_admin <username> --email <address>
 scripts/remote.sh -e production manage send_alert "IQ-04 test"
 ```
 
@@ -200,6 +252,7 @@ approved Change Request in SAMD_QMS.
 | `certbot` | Issues the Let's Encrypt certificate and renews it twice a day | Apache reloads by itself when a renewed certificate appears |
 | `app` | gunicorn, 3 workers × 2 threads | Read-only filesystem, no Linux capabilities, unprivileged user 10001; health check on `/healthz` |
 | `scheduler` | Daily jobs (UTC): 02:30 backup, 03:00 audit verification, 05:30 PMS activities, 05:45 reminders, 05:55 document git sync (only if `QMS_DOCS_GIT_REPO` is set) | Each failure emails `QMS_ALERT_EMAILS` |
+| `scheduler` (every minute) | Sends queued notifications and retries emails that failed (up to 5 attempts, then marked failed in the inbox) | Failures are logged |
 | `db` | PostgreSQL 16 | On an internal network with no internet route and no published port |
 
 Data lives in Docker volumes `samd_qms_pgdata`, `samd_qms_media`, `samd_qms_letsencrypt` and `samd_qms_tls`, and
@@ -308,6 +361,31 @@ previous version: `make deploy ENV=production VERSION=<previous>`. If it did, re
 `pre-deploy` backup taken by that deployment (disaster-recovery steps above, using that folder),
 then deploy the previous version.
 
+### Publishing under a path, e.g. `https://vht.shef.ac.uk/qms`
+
+For a host you run for SAMD_QMS alone, the site can sit under a path instead of the root of the
+domain. Set the path for that server in a host variables file, named after the inventory entry:
+
+```yaml
+# ../samd_shef_configuration/host_vars/vht.shef.ac.uk.yml   (not secret; in the site folder, not the repository)
+qms_url_prefix: "/qms"
+```
+
+Then deploy as usual (`make deploy ENV=production VERSION=X.Y.Z`). The server's Apache serves the
+app at `https://<domain>/qms/`, redirects `https://<domain>/` there, and the Let's Encrypt
+certificate is for `<domain>` as before. Then:
+
+- Register the single sign-on callback at each provider as
+  `https://<domain>/qms/accounts/<provider>/login/callback/` (the old root callbacks no longer work).
+- The uptime check is `https://<domain>/qms/healthz`; `scripts/remote.sh health` and `status` read
+  the prefix from the server's `.env`.
+- Administration is `https://localhost:8443/qms/admin/` through `scripts/remote.sh tunnel` (the
+  command prints the address).
+- Leave `qms_url_prefix` empty for a server that has its own domain, such as the planned VM.
+
+The prefix is also set in the app as `QMS_URL_PREFIX` (see the settings reference). Development
+and tests leave it empty.
+
 ### Administration (`/admin/`) through an SSH tunnel
 
 Django admin can change accounts, groups and settings outside the QMS workflows, so it is not
@@ -328,14 +406,18 @@ Admin logins appear in the audit trail like any other.
 
 ### Who may sign on production
 
-Electronic signatures need a verified identity (finding F6). On production,
-`qms_signer_sso_providers` (default `microsoft,google`) and `qms_signer_email_domains` (default:
-`qms_sso_allowed_domains`) in `group_vars/production/vars.yml` restrict signing to accounts
-connected to one of those providers with a verified email address at one of those domains.
+Electronic signatures need a verified identity (finding F6). On production, two settings restrict
+signing to accounts connected to one of the listed providers, with a verified email address at one
+of the listed domains:
+
+- `qms_signer_sso_providers`: set to `google` in the site folder's `group_vars/production/vars.yml`.
+- `qms_signer_email_domains`: defaults to `qms_sso_allowed_domains`.
+
 Everyone else, superusers included, is refused at the signature with a message to connect their
 organisation account under **Connected accounts**. Staging and development leave both empty, so
-demo and test accounts can sign. `deploy.yml` refuses production if either is empty or a listed
-provider has no client id.
+demo and test accounts can sign. `deploy.yml` refuses production if either is empty, or if a listed
+provider has no client ID or no secret. The steps for setting up the providers are in
+[Single sign-on: step by step](single-sign-on.md).
 
 ### Monitoring
 
@@ -346,9 +428,11 @@ provider has no client id.
 
 ## Settings reference
 
+The paths below are in the site folder (`../samd_shef_configuration`), not in the repository.
+
 | Where | Setting |
 | --- | --- |
-| `group_vars/qms/vars.yml` | `qms_image`, `qms_version`, `qms_domain`, `acme_email`, SMTP, `alert_emails`, `qms_sso_allowed_domains`, SSO client ids, `admin_ssh_keys`, `backup_retention_days`, `backup_offsite_*`, `backup_gdrive_*`, `gunicorn_workers` |
+| `group_vars/qms/vars.yml` | `qms_image`, `qms_version`, `qms_domain`, `qms_url_prefix` (per host: `host_vars/<host>.yml`), `qms_product_name`, `acme_email`, SMTP, `alert_emails`, `qms_sso_allowed_domains`, SSO client ids, `admin_ssh_keys`, `backup_retention_days`, `backup_offsite_*`, `backup_gdrive_*`, `gunicorn_workers` |
 | `group_vars/production/vars.yml` | Production only: `qms_signer_sso_providers`, `qms_signer_email_domains`, the off-site backup method and target |
 | `group_vars/qms/vault.yml` (encrypted) | `vault_django_secret_key`, `vault_postgres_password`, `vault_smtp_password`, `vault_registry_*`, `vault_sso_*_secret`, `vault_backup_gdrive_service_account_json`, `vault_backup_crypt_*` |
 | `/opt/samd_qms/.env` (rendered) | Values substituted into `compose.prod.yaml` |

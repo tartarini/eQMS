@@ -45,6 +45,9 @@ def _git_commit():
 QMS_COMMIT = os.environ.get("QMS_COMMIT", "").strip() or _git_commit() or "unknown"
 # Shown at the foot of every page and every report the software produces.
 QMS_COPYRIGHT = "Copyright 2026-2027 Daniele Tartarini"
+# The product name in page headers and titles, emails, reports and the admin site. Set
+# QMS_PRODUCT_NAME to rename it (Ansible: qms_product_name in group_vars/qms/vars.yml).
+QMS_PRODUCT_NAME = os.environ.get("QMS_PRODUCT_NAME", "").strip() or "SAMD_QMS"
 
 
 # Application definition
@@ -102,7 +105,10 @@ TEMPLATES = [
                 "qms.context_processors.devices",
                 "qms.context_processors.page_help",
                 "qms.context_processors.release",
+                "qms.context_processors.product",
                 "qms.context_processors.admin_link",
+                "qms.context_processors.inbox",
+                "qms.context_processors.session_timeout",
             ],
         },
     },
@@ -177,8 +183,18 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "qms:device_list"
 LOGOUT_REDIRECT_URL = "login"
 
-# Sessions expire after 30 minutes of inactivity.
-SESSION_COOKIE_AGE = 30 * 60
+# Signed-in people are logged out after QMS_SESSION_IDLE_MINUTES without activity. Every request
+# restarts the clock (SESSION_SAVE_EVERY_REQUEST). Shortly before that, each page asks whether to
+# continue or log out (QMS_SESSION_WARNING_MINUTES before the logout; 0 = no prompt, log out only).
+QMS_SESSION_IDLE_MINUTES = int(os.environ.get("QMS_SESSION_IDLE_MINUTES", "30"))
+QMS_SESSION_WARNING_MINUTES = int(os.environ.get("QMS_SESSION_WARNING_MINUTES", "2"))
+if not (5 <= QMS_SESSION_IDLE_MINUTES <= 24 * 60
+        and 0 <= QMS_SESSION_WARNING_MINUTES < QMS_SESSION_IDLE_MINUTES):
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        "QMS_SESSION_IDLE_MINUTES must be 5 to 1440, and QMS_SESSION_WARNING_MINUTES must be "
+        "at least 0 and less than QMS_SESSION_IDLE_MINUTES.")
+SESSION_COOKIE_AGE = QMS_SESSION_IDLE_MINUTES * 60
 SESSION_SAVE_EVERY_REQUEST = True
 
 # --- QMS settings -----------------------------------------------------------
@@ -253,6 +269,14 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
     "loggers": {"django.db.backends": {"level": "WARNING"}},
 }
+# Sub-path the site is published under, e.g. QMS_URL_PREFIX=/qms for https://vht.shef.ac.uk/qms.
+# Empty (the default) serves the site from the root of its domain. When set, Django puts the
+# prefix into every URL it builds; the reverse proxy strips it before the request reaches the app
+# (deploy/apache/qms.conf.template). Middleware must match request.path_info, not request.path.
+_url_prefix = os.environ.get("QMS_URL_PREFIX", "").strip().strip("/")
+QMS_URL_PREFIX = f"/{_url_prefix}" if _url_prefix else ""
+if QMS_URL_PREFIX:
+    FORCE_SCRIPT_NAME = QMS_URL_PREFIX
 QMS_BASE_URL = os.environ.get("QMS_BASE_URL", "http://127.0.0.1:8000")
 QMS_NOTIFICATIONS_ENABLED = True
 QMS_REMINDER_LOOKAHEAD_DAYS = 7

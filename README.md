@@ -18,9 +18,16 @@ records you must validate it (ISO 13485 §4.1.6 software validation) and check i
 
 ## Documentation
 
+Start with **[docs/README.md](docs/README.md)**. It lists every guide and says which one to read
+for each task. The main ones are:
+
 - **Developer guide:** [docs/developer-guide.md](docs/developer-guide.md): architecture,
   invariants, data model, workflow engine, audit trail, signatures, SSO, settings, testing,
   common changes, deployment and validation.
+- **Developing and releasing:** [docs/developing-and-releasing.md](docs/developing-and-releasing.md):
+  the everyday loop, pull requests, and releases to staging and production.
+- **Deployment:** [docs/deploy-linux-vm.md](docs/deploy-linux-vm.md) to set up a new server, and
+  [docs/deployment.md](docs/deployment.md) as the reference for the running stack.
 - **Documenting a software medical device:** [docs/samd-documentation-guide.md](docs/samd-documentation-guide.md):
   how to document a SaMD from the start or retrofit an existing one, mapped to the SAMD_QMS records.
 - **User help:** built in, at `/help/` (source in `qms/help/`). Every page has a **Help** link to
@@ -88,7 +95,7 @@ your head of quality an account with the QA group and `All-device access` in Adm
 devices (becoming QA and Device admin on each) and **invite** everyone else from each device's
 page, choosing their roles on that device.
 
-Run the tests: `python manage.py test qms` (172 tests, including browser interface tests with
+Run the tests: `python manage.py test qms` (including browser interface tests with
 Playwright: `pip install -r requirements-dev.txt && python -m playwright install chromium`). For validation evidence:
 `python manage.py run_oq --executed-by "Your Name" --release 1.0.0`.
 
@@ -96,7 +103,8 @@ Playwright: `pip install -r requirements-dev.txt && python -m playwright install
 
 Production runs on a single Linux server with Docker Compose (Apache for HTTPS, gunicorn,
 a scheduler for daily jobs and backups, PostgreSQL 16), provisioned and deployed with Ansible;
-CI builds, tests and publishes the image. See **[docs/deployment.md](docs/deployment.md)**.
+CI builds, tests and publishes the image. Server settings and secrets live in a separate site
+folder, outside this repository. See **[docs/deployment.md](docs/deployment.md)**.
 
 New to the project? [Developing and releasing](docs/developing-and-releasing.md) covers the local loop and how a change reaches staging and production; [Deploying on a Linux VM](docs/deploy-linux-vm.md) covers a new Ubuntu or Red Hat-family server with Let's Encrypt.
 
@@ -107,6 +115,8 @@ make restore-test ENV=production
 ```
 
 ## Single sign-on
+
+For a step-by-step set-up on a server, see **[docs/single-sign-on.md](docs/single-sign-on.md)**.
 
 Each provider is switched on by setting its credentials as environment variables, then shown as
 a "Continue with…" button on the sign-in page. Register the app with the provider and use these
@@ -141,9 +151,10 @@ Because these are public identity providers, access is controlled separately:
 - ORCID does not share email addresses, so it cannot create or match an account. Sign in another
   way, open **Connected accounts**, and connect your ORCID iD; after that it works for sign-in.
 - Provider login starts with a POST (CSRF-protected), and no provider tokens are stored.
-- On production, only accounts connected to an institutional provider (Microsoft or Google by
-  default) with a verified email at your domain can sign (`QMS_SIGNER_SSO_PROVIDERS`,
-  `QMS_SIGNER_EMAIL_DOMAINS`, set by Ansible). Staging and development are not restricted.
+- On production, only accounts connected to an institutional provider (chosen per server, for
+  example Google) with a verified email at your domain can sign (`QMS_SIGNER_SSO_PROVIDERS`,
+  `QMS_SIGNER_EMAIL_DOMAINS`, set by Ansible from the site folder). Staging and development are not
+  restricted.
 
 ## Scheduled jobs
 

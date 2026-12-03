@@ -3,10 +3,19 @@
 # Two-factor sign-in on every page of SAMD_QMS (app.env QMS_TWO_FACTOR). Production only.
 qms_two_factor: "1"
 
+# Idle sign-out (app.env QMS_SESSION_IDLE_MINUTES, QMS_SESSION_WARNING_MINUTES). Defaults: 30
+# minutes without activity, and a "continue or log out?" prompt in the last 2 minutes.
+# qms_session_idle_minutes: "30"
+# qms_session_warning_minutes: "2"
+
 # Who may sign (finding F6): accounts connected to an institutional provider, with a verified
 # email address at the organisation's domain(s). deploy.yml refuses production without them.
 # Staging and development are unrestricted so testers can sign with demo accounts.
-qms_signer_sso_providers: microsoft,google
+qms_signer_sso_providers: google
+
+# Use the server's system Python. Without this, Ansible picks the Python on the SSH user's PATH
+# (tartarini's home directory), which the deploy user cannot read.
+ansible_python_interpreter: /usr/bin/python3
 qms_signer_email_domains: "{{ qms_sso_allowed_domains }}"
 
 # Off-site backups (finding F5) are required on production: choose one.
