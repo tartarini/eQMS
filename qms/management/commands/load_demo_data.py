@@ -34,7 +34,7 @@ class Command(BaseCommand):
                      roles=join_operator_roles([MANUFACTURER_ROLE, DISTRIBUTOR_ROLE])
                      ).save(_actor=qa)
         skn = Device(
-            name="SkinCheck", code="SKN", owner=eng, current_version="2.3.1",
+            name="SkinCheck", code="SKN", current_version="2.3.1",
             regulatory_status="clinical_investigation", markets="UK (UKCA)",
             description="Smartphone app: a clinician photographs a skin lesion, an image quality "
                         "check rejects unusable photos, and a classification model estimates "
@@ -55,14 +55,14 @@ class Command(BaseCommand):
                               "ISO 13485:2016")
         skn.save(_actor=qa)
         resp = Device(
-            name="RespiTrack", code="RSPT", owner=eng, current_version="0.4.0",
+            name="RespiTrack", code="RSPT", current_version="0.4.0",
             regulatory_status="development", uk_classification="tbd",
             description="Prototype app estimating breathing rate from phone audio.",
             software_items="Mobile app\nSignal processing\nInfrastructure")
         resp.save(_actor=qa)
         # A Retrofit device: its documentation is reconstructed, so step A (gap assessment) applies.
         trgl = Device(
-            name="TriageLink", code="TRGL", owner=eng, current_version="1.8.2",
+            name="TriageLink", code="TRGL", current_version="1.8.2",
             regulatory_status="on_market", markets="UK (UKCA)", development_route="retrofit",
             description="Web form that sorts referrals into urgent, routine and advice-only "
                         "pathways for a regional triage service.",
@@ -81,7 +81,10 @@ class Command(BaseCommand):
                          (cso, [wf.CLINICAL_SAFETY])])]
         for device, members in teams:
             for u, roles in members:
-                m = DeviceMembership(device=device, user=u)
+                # SaMD owners: eng on every device; on SkinCheck also the CSO, so the demo has a
+                # device with two owners holding different roles.
+                m = DeviceMembership(device=device, user=u,
+                                     owner=(u == eng or (device is skn and u == cso)))
                 m.set_roles(roles)
                 m.save(_actor=qa)
         qa.groups.add(Group.objects.get(name=wf.ALL_DEVICES))

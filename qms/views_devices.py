@@ -97,7 +97,8 @@ def device_create(request):
     if request.method == "POST" and form.is_valid():
         device = form.save(commit=False)
         device.save(_actor=request.user)
-        creator = DeviceMembership(device=device, user=request.user, note="Created the device")
+        creator = DeviceMembership(device=device, user=request.user, note="Created the device",
+                                   owner=True)
         creator.set_roles([wf.QA, wf.DEVICE_ADMIN])
         creator.save(_actor=request.user)
         schedules = services.setup_device_pms(device)
@@ -172,7 +173,7 @@ def _team_rows(viewer, device):
     rows = []
     for m in device.memberships.filter(active=True).select_related("user"):
         editable = can_manage_team(viewer, device) and m.user_id != viewer.pk
-        form = TeamRolesForm(initial={"roles": m.role_list(), "note": m.note},
+        form = TeamRolesForm(initial={"roles": m.role_list(), "note": m.note, "owner": m.owner},
                              prefix=f"m{m.pk}") if editable else None
         org = [r for r in wf.ROLES if r in org_roles(m.user) and not m.user.is_superuser]
         rows.append((m, form, org))
@@ -226,11 +227,13 @@ def team_add(request, code):
              or DeviceMembership(device=device, user=user))
         m.active = True
         m.note = form.cleaned_data["note"] or m.note
+        m.owner = m.owner or form.cleaned_data["owner"]
         m.set_roles(set(m.role_list()) | set(form.cleaned_data["roles"]))
         m.save(_actor=request.user, _comment="Added to team")
         services.sync_training()
         messages.success(request, f"{user.get_full_name() or user.username} added to the "
-                                  f"{device.name} team as {', '.join(m.role_list())}.")
+                                  f"{device.name} team as {', '.join(m.role_list())}"
+                                  f"{' and SaMD owner' if m.owner else ''}.")
     else:
         messages.error(request, "Choose a person and at least one role.")
     return _back(request, reverse("qms:device_detail", args=[code]))
@@ -253,15 +256,17 @@ def team_roles(request, pk):
     elif _managers_left(m.device, without=m, new_roles=form.cleaned_data["roles"]) == 0:
         messages.error(request, "A device needs at least one Device admin or QA on its team.")
     else:
-        before = m.role_list()
+        before = (m.role_list(), m.owner)
         m.set_roles(form.cleaned_data["roles"])
         m.note = form.cleaned_data["note"]
+        m.owner = form.cleaned_data["owner"]
         m.save(_actor=request.user, _comment="Roles changed")
         services.sync_training()
         name = m.user.get_full_name() or m.user.get_username()
-        if before != m.role_list():
+        if before != (m.role_list(), m.owner):
             messages.success(request, f"{name}'s roles on {m.device.name}: "
-                                      f"{', '.join(m.role_list()) or 'none'}.")
+                                      f"{', '.join(m.role_list()) or 'none'}"
+                                      f"{'; SaMD owner' if m.owner else ''}.")
         else:
             messages.success(request, "Saved.")
     return _back(request, reverse("qms:device_detail", args=[m.device.code]))

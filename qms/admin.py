@@ -160,7 +160,7 @@ class MembershipInline(admin.TabularInline):
 
 @admin.register(DeviceMembership)
 class DeviceMembershipAdmin(NoDeleteAdmin):
-    list_display = ("user", "device", "roles", "note", "active", "added_at")
+    list_display = ("user", "device", "roles", "owner", "note", "active", "added_at")
     list_filter = ("device", "active")
     search_fields = ("user__username", "user__email")
 

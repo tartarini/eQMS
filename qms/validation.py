@@ -703,6 +703,19 @@ REQUIREMENTS = [
      ["test_standards.ExternalDocumentAndSoupTests.test_external_documents_have_their_own_numbers",
       "test_standards.ExternalDocumentAndSoupTests.test_soup_verification_needs_a_method_and_is_flagged_in_the_technical_file"],
      []),
+    ("URS-136", "Access", "A device can have several SaMD owners. Ownership is set per team "
+     "member by Device admins and QA (never for themselves), is audited, grants no permissions, "
+     "and leaves each owner's roles unchanged; owners appear on the device page and in the "
+     "technical file. Each device's earlier single owner becomes an owner on its team without "
+     "gaining a role.", "M",
+     ["test_owners.OwnerTests.test_several_owners_each_keep_their_roles",
+      "test_owners.OwnerTests.test_ownership_gives_no_permissions",
+      "test_owners.OwnerTests.test_team_managers_add_and_change_owners_and_it_is_audited",
+      "test_owners.OwnerTests.test_nobody_changes_their_own_ownership",
+      "test_owners.OwnerTests.test_engineer_cannot_change_owners",
+      "test_owners.OwnerTests.test_owners_show_on_the_device_page_and_in_the_technical_file",
+      "test_owners.OwnerTests.test_device_creator_is_an_owner",
+      "test_owners.OwnerMigrationTests.test_owner_moves_to_the_team"], []),
 ]
 
 

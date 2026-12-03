@@ -81,6 +81,7 @@ flowchart LR
 | Regulatory affairs | EU MDR Art. 15 (PRRC); UK MDR 2002 vigilance | Reportability, MHRA reports, field safety notices |
 | Top management | ISO 13485 5.1, 5.6; ISO 14971 4.2 | Management review, quality objectives, the risk acceptability policy |
 | Device admin | — | Manages the device's team and invitations; signs nothing |
+| SaMD owner (not a role) | — | Accountable for the device; a device can have several, each with any of the roles above |
 
 Working roles (all but Device admin) can do everything an Engineer can; the sections below list
 what each adds. **All-device access** and **QMS admin** are not working roles: they give
@@ -177,6 +178,16 @@ policy (ISO 14971 4.2), and management review (ISO 13485 5.6).
 | --- | --- | --- |
 | Management review close | *Management review approval* | Decisions and resource needs recorded; decided actions linked to a CAPA or Change Request |
 | Quality objective review | *Quality objective review* | Shared with QA |
+
+## SaMD owners
+
+A device can have several SaMD owners: the people accountable for it, for example a clinical
+lead and a technical lead. Ownership is a flag on a person's team membership, not a role, so an
+owner keeps every role they hold: one owner might be QA and Top management, another an Engineer
+and Clinical Safety Officer. **Signs off:** nothing because of ownership; what an owner signs
+comes from their roles. Device admins and QA on the team set owners (never their own), the change
+is audited, and owners are listed on the device page and in technical file section 1. The person
+who creates a device is its first owner.
 
 ## Device admin
 

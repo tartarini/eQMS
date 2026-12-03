@@ -129,6 +129,7 @@ qms/
   test_roles.py         roles per device, Device admin, team pages, the 0004 migration (16 tests)
   test_invitations.py   inviting, the emailed link, expiry, resend, revoke, accepting (16 tests)
   test_doc_route.py     the documentation route's stages, gates, diagram and sign-off (14 tests)
+  test_owners.py        several SaMD owners per device, each keeping their roles; migration (8 tests)
   test_standards.py     roles the standards define, the CSO's clinical safety review, CAPA type,
                         complaints not investigated, audit and review follow-up, field safety
                         notices, design V&V, the QMS registers and conformity checklists (34 tests)
@@ -186,7 +187,7 @@ erDiagram
 | Model | Reference | Notes |
 | --- | --- | --- |
 | `Device` | code, e.g. `HRT1` | Regulatory particulars (section 1 of the technical file) and its software items (`software_items`, one per line; `software_item_list()`). Changes audited. |
-| `DeviceMembership` | `user @ CODE` | A person on a device's team; `active` toggled, never deleted. Unique per device and user. |
+| `DeviceMembership` | `user @ CODE` | A person on a device's team; `active` toggled, never deleted. Unique per device and user. `roles` holds their roles on the device; `owner` marks them as a SaMD owner. A device can have several owners (`Device.owners`), each with any roles; ownership grants no permissions. Migration `0014` moved the old single `Device.owner` onto the team. |
 | `TechnicalFileBuild` | `TF-HRT1-001` | Generated package (ZIP), SHA-256, completeness results. Frozen; `generated → approved → superseded`. |
 | `Record` | `PR-0001`, `CMP-`, `INC-`, `CAPA-`, `CR-`, `PMS-` | Belongs to one device (required). One table for all six types; `workflow.TYPE_FIELDS` decides which fields each type shows. Refs are allocated per type under `select_for_update`. |
 | `RecordLink` | — | Typed, directional (`fixed_by`, `caused_by`, `escalated_to`, …). Unique per (source, target, type). Can't be removed from a locked record. |
@@ -670,7 +671,7 @@ list from the items its data already used.
 Roles say what someone may do (Engineer, QA, Clinical Safety Officer); device teams say which
 devices they may do it on. A person can be on any number of teams.
 
-- `DeviceMembership(device, user, active, note)` — audited, deactivated rather than deleted.
+- `DeviceMembership(device, user, active, note, roles, owner)` — audited, deactivated rather than deleted. `owner` is set by team managers with the roles (not for themselves).
 - The `All-device access` group (`wf.ALL_DEVICES`) sees every device: for heads of quality and
   auditors. Superusers also see everything. It is not a working role: holders still need one of
   the three roles.
