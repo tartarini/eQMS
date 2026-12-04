@@ -36,4 +36,4 @@ QA accepts the residual risk with a signature. The **Next steps** panel lists an
 - any control not yet verified;
 - residual risk above acceptable without a benefit-risk rationale.
 
-An accepted hazard is locked. To change it, QA clicks **Reopen** with a reason, for example a new complaint. A hazard that no longer applies can be retired with a signed reason.
+To change an accepted hazard, click **Edit**, make the change, and give the reason, for example a new complaint. Saving reopens the hazard, so QA must accept the changed risk again; the reason is kept in the audit trail. A hazard that no longer applies can be retired with a signed reason, after which it can't be changed.

@@ -3,13 +3,14 @@ import os
 from django import forms
 from django.conf import settings
 from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 
 from . import workflow as wf
 from .models import (AUTHORISED_REP_ROLE, MANUFACTURER_ROLE, OPERATOR_ROLE_LABELS,
                      OPERATOR_ROLES, Attachment, AuditProgrammeItem, CompetenceRecord,
-                     ConformityRequirement, Device, Document, DocumentVersion, Hazard,
-                     Organisation, QualityObjective, Record, RecordLink, RetentionDecision,
+                     ConformityRequirement, Device, Document, DocumentLink, DocumentVersion,
+                     Hazard, Organisation, QualityObjective, Record, RecordLink, RetentionDecision,
                      RiskControl, SoupItem, Supplier, TrainingAssignment, join_operator_roles,
                      parse_operator_roles)
 
@@ -213,6 +214,26 @@ class VersionForm(DeviceScopedForm, forms.ModelForm):
         return f
 
 
+class DocumentLinkForm(forms.Form):
+    """Link a document version to another version the person can see."""
+    target = forms.ModelChoiceField(queryset=DocumentVersion.objects.none(),
+                                    label="Linked document version")
+    link_type = forms.ChoiceField(choices=DocumentLink.LINK_TYPES, label="Link type")
+
+    def __init__(self, *args, user, source, **kwargs):
+        from django.db.models import Q
+
+        from .access import accessible_devices
+        super().__init__(*args, **kwargs)
+        visible = Q(document__device__isnull=True) | Q(
+            document__device__in=accessible_devices(user))
+        self.fields["target"].queryset = (
+            DocumentVersion.objects.filter(visible).exclude(pk=source.pk)
+            .select_related("document").order_by("document__number", "-created_at"))
+        self.fields["target"].label_from_instance = lambda v: (
+            f"{v.document.number} v{v.version} ({v.get_status_display()}) · {v.document.title}")
+
+
 class TrainingRequirementForm(forms.Form):
     group = forms.ModelChoiceField(queryset=Group.objects.filter(name__in=wf.ANY_ROLE),
                                    label="Role that must be trained")
@@ -227,6 +248,13 @@ class HazardForm(DeviceScopedForm, forms.ModelForm):
                   "owner", "severity_initial", "probability_initial", "severity_residual",
                   "probability_residual", "benefit_risk_rationale"]
         widgets = _widgets(fields)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.status == "accepted":
+            self.fields["change_reason"] = forms.CharField(
+                label="Reason for the change", widget=forms.Textarea(attrs={"rows": 2}),
+                help_text="Saving reopens the hazard. QA must accept the changed risk again.")
 
 
 class RiskControlForm(DeviceScopedForm, forms.ModelForm):
@@ -307,6 +335,45 @@ class TeamMemberForm(forms.Form):
         current = device.memberships.filter(active=True).values("user") if device else []
         self.fields["user"].queryset = get_user_model().objects.filter(
             is_active=True).exclude(pk__in=current).order_by("username")
+
+
+# Organisation-wide roles are Django groups. A QMS admin sets them on People > Edit.
+ORG_ROLE_CHOICES = [(r, r) for r in wf.ROLES + (wf.ALL_DEVICES, wf.QMS_ADMIN)]
+
+
+class PersonForm(forms.Form):
+    """A person's name, sign-in email address and organisation-wide roles (People > Edit)."""
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField(
+        max_length=254, label="Email address",
+        help_text="Sign-in with Google, Microsoft and other providers matches on this address, so "
+                  "use the one the person signs in with there.")
+    org_roles = forms.MultipleChoiceField(
+        choices=ORG_ROLE_CHOICES, required=False, widget=forms.CheckboxSelectMultiple,
+        label="Organisation-wide roles",
+        help_text="These apply on every device the person can see. Roles on one device are set on "
+                  "that device's team instead.")
+
+    def __init__(self, *args, person=None, own_account=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.person = person
+        if own_account:
+            self.fields["org_roles"].disabled = True
+            self.fields["org_roles"].help_text = ("You can't change your own organisation-wide "
+                                                  "roles. Ask another QMS admin.")
+
+    def clean_email(self):
+        from allauth.account.models import EmailAddress
+        from django.contrib.auth import get_user_model
+        email = self.cleaned_data["email"].strip()
+        taken = (get_user_model().objects.filter(is_active=True, email__iexact=email)
+                 .exclude(pk=self.person.pk).exists()
+                 or EmailAddress.objects.filter(email__iexact=email, user__is_active=True)
+                 .exclude(user=self.person).exists())
+        if taken:
+            raise ValidationError("Another active account already uses this email address.")
+        return email
 
 
 class TeamRolesForm(forms.Form):
@@ -487,7 +554,7 @@ class AccessRequestForm(forms.Form):
     devices = forms.CharField(max_length=300, label="Devices or projects")
     role = forms.ChoiceField(choices=ACCESS_ROLE_CHOICES, label="Role you need")
     reason = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}),
-                             label="What you'll use SAMD_QMS for", max_length=2000)
+                             label=f"What you'll use {settings.QMS_PRODUCT_NAME} for", max_length=2000)
     agree = forms.BooleanField(label="These details are correct, and I understand that QA will "
                                      "review them and may contact me.")
 

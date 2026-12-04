@@ -131,10 +131,37 @@
         update_cache: true
       when: ansible_os_family == 'Debian'
 
+    - name: Remove Podman's docker command, which conflicts with Docker CE (Red Hat)
+      ansible.builtin.dnf:
+        name: podman-docker
+        state: absent
+      when: ansible_os_family == 'RedHat'
+
     - name: Install Docker Engine and the Compose plugin (Red Hat)
       ansible.builtin.dnf:
         name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
         state: present
+      when: ansible_os_family == 'RedHat'
+
+    # Docker's bridge network needs the iptables addrtype match, which RHEL ships in
+    # kernel-modules-extra. Without it dockerd exits at start-up. Load it now and at every boot.
+    - name: Install the kernel modules Docker needs (Red Hat)
+      ansible.builtin.dnf:
+        name: kernel-modules-extra
+        state: present
+      when: ansible_os_family == 'RedHat'
+
+    - name: Load the kernel modules Docker needs (Red Hat)
+      ansible.builtin.command: "modprobe {{ item }}"
+      loop: [xt_addrtype, br_netfilter]
+      changed_when: false
+      when: ansible_os_family == 'RedHat'
+
+    - name: Load those modules at every boot (Red Hat)
+      ansible.builtin.copy:
+        content: "xt_addrtype\nbr_netfilter\n"
+        dest: /etc/modules-load.d/samd-qms-docker.conf
+        mode: "0644"
       when: ansible_os_family == 'RedHat'
 
     - name: Configure the Docker daemon (log rotation, live restore)

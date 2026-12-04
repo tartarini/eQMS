@@ -8,6 +8,8 @@ import zipfile
 
 from django.contrib.auth.models import Group, User
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
@@ -520,3 +522,55 @@ class DeviceChoiceTests(TestCase):
         rows = self.client.get(reverse("qms:device_list")).context["rows"]
         self.assertEqual({r["device"].code for r in rows}, {"SKN", "RSP", "ELS"})
         self.assertTrue(all(r["roles"] == [(wf.QA, True)] and r["can_open"] for r in rows))
+
+
+class FirstDeviceTests(TestCase):
+    """Creating a device from the web form and from the create_device command. A QMS admin may
+    create the first device before anyone holds a role on a device."""
+
+    def setUp(self):
+        self.admin = make_user("boss", wf.QMS_ADMIN)
+        self.eng = make_user("eng", wf.ENGINEER)
+        self.device_admin = make_user("dadmin", wf.DEVICE_ADMIN)
+
+    def form(self, **overrides):
+        data = {"name": "PredicTTE", "code": "ptte", "classification": "tbd",
+                "regulatory_status": "development", "active": "on"}
+        data.update(overrides)
+        return data
+
+    def test_qms_admin_creates_the_first_device_on_the_web(self):
+        self.client.login(username="boss", password=PW)
+        resp = self.client.post(reverse("qms:device_create"), self.form())
+        self.assertRedirects(resp, reverse("qms:device_detail", args=["PTTE"]))
+        device = Device.objects.get(code="PTTE")
+        m = DeviceMembership.objects.get(device=device, user=self.admin)
+        self.assertEqual(set(m.role_list()), {wf.QA, wf.DEVICE_ADMIN})
+        self.assertEqual(PMSSchedule.objects.filter(device=device).count(), 9)
+
+    def test_engineer_and_device_admin_without_qa_cannot_create(self):
+        for username in ("eng", "dadmin"):
+            self.client.login(username=username, password=PW)
+            self.client.post(reverse("qms:device_create"), self.form(code="nope"))
+        self.assertFalse(Device.objects.filter(code="NOPE").exists())
+
+    def test_command_creates_device_with_note(self):
+        call_command("create_device", name="PredicTTE", code="ptte", actor="boss",
+                     note="Created the first device (Change Request CR-001)")
+        device = Device.objects.get(code="PTTE")
+        m = DeviceMembership.objects.get(device=device, user=self.admin)
+        self.assertEqual(set(m.role_list()), {wf.QA, wf.DEVICE_ADMIN})
+        self.assertEqual(m.note, "Created the first device (Change Request CR-001)")
+        self.assertEqual(PMSSchedule.objects.filter(device=device).count(), 9)
+        self.assertTrue(AuditEvent.objects.filter(actor=self.admin,
+                                                  object_type__iexact="device").exists())
+
+    def test_command_refuses_duplicates_and_unknown_actor(self):
+        call_command("create_device", name="PredicTTE", code="PTTE", actor="boss")
+        with self.assertRaises(CommandError):
+            call_command("create_device", name="PredicTTE", code="OTHER", actor="boss")
+        with self.assertRaises(CommandError):
+            call_command("create_device", name="Other", code="PTTE", actor="boss")
+        with self.assertRaises(CommandError):
+            call_command("create_device", name="Other", code="OTH", actor="nobody")
+        self.assertEqual(Device.objects.count(), 1)

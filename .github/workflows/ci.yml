@@ -158,11 +158,9 @@ jobs:
       - name: Ansible playbooks
         working-directory: deploy/ansible
         run: |
-          cp inventory.example.ini inventory.ini
-          cp vault.example.yml group_vars/qms/vault.yml
           echo ci > "$RUNNER_TEMP/vaultpass"
           for p in provision.yml deploy.yml restore-test.yml; do
-            ANSIBLE_VAULT_PASSWORD_FILE="$RUNNER_TEMP/vaultpass" ansible-playbook --syntax-check "$p"
+            ANSIBLE_VAULT_PASSWORD_FILE="$RUNNER_TEMP/vaultpass" ansible-playbook -i site.example/inventory.ini --syntax-check "$p"
           done
 
   image:

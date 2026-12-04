@@ -123,7 +123,7 @@ qms/
   test_ops.py           health check, scheduler and alerts (8 tests)
   test_help.py          every page and form field has help; help pages and icons (11 tests)
   test_tasks.py         task board, approver gates: order, signed approval, notifications (13 tests)
-  test_people.py        the People page: who can see and change which team (9 tests)
+  test_people.py        the People page: team changes, and People > Edit (name, email, org-wide roles; 16 tests)
   test_role_lens.py     "Acting as": narrowing, refusal of unheld roles, functions panel (8 tests)
   test_doc_exchange.py  export, import, git sync, review reminders (18 tests)
   test_roles.py         roles per device, Device admin, team pages, the 0004 migration (16 tests)
@@ -487,10 +487,12 @@ the media directory publicly.
 | `QMS_RISK_ACCEPTABLE_MAX` | `4` | Score ≤ this is acceptable |
 | `QMS_RISK_UNACCEPTABLE_MIN` | `10` | Score ≥ this is unacceptable |
 | `QMS_ATTACHMENT_MAX_MB` | `25` | Upload size limit |
+| `QMS_URL_PREFIX` | empty | Path the site is published under, e.g. `/qms` for `https://<domain>/qms`. Django sets `FORCE_SCRIPT_NAME` to it; the proxy removes it before the app. Middleware matches `request.path_info`, not `request.path` |
 | `QMS_ADMIN_HOSTS` | empty | Hosts where Django admin answers (production: `localhost:8443`, the SSH tunnel); empty = all |
 | `QMS_SIGNER_SSO_PROVIDERS` | empty | Production: signers must be connected to one of these providers (env, comma-separated) |
 | `QMS_SIGNER_EMAIL_DOMAINS` | empty | Production: and have a verified email at one of these domains |
 | `QMS_TWO_FACTOR` | `0` | `1` requires an authenticator app and a code each session on every SAMD_QMS page (set on production by Ansible). The `/pms/` pages always require it. |
+| `QMS_PRODUCT_NAME` | `SAMD_QMS` | The product name in page headers and titles, emails, reports, the admin site and help. Set per server (Ansible: `qms_product_name`). |
 | `QMS_ATTACHMENT_EXTENSIONS` | pdf, docx, xlsx, csv, txt, md, png, jpg, jpeg, json, zip, log, html | Upload allowlist |
 | `QMS_NOTIFICATIONS_ENABLED` | `True` | Master switch for email |
 | `QMS_REMINDER_LOOKAHEAD_DAYS` | `7` | "Due soon" window in the daily digest |
@@ -500,6 +502,8 @@ the media directory publicly.
 | `QMS_BASE_URL` | env, `http://127.0.0.1:8000` | Absolute links in emails |
 | `QMS_SSO_ALLOWED_DOMAINS` | env, empty | Domains allowed to self-create via SSO |
 | `QMS_PIN_REAUTH_MINUTES` | `15` | Window after login for SSO users to set a PIN |
+| `QMS_SESSION_IDLE_MINUTES` | `30` | Signed-in people are logged out after this many minutes without activity (5 to 1440). Any request restarts the clock. Env; Ansible: `qms_session_idle_minutes` |
+| `QMS_SESSION_WARNING_MINUTES` | `2` | Minutes before that logout when each page asks "Still there?" with Continue and Log out. `0` = no prompt, log out only. Must be less than the idle minutes. Env; Ansible: `qms_session_warning_minutes` |
 
 Environment variables: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`,
 `DJANGO_MEDIA_ROOT`, `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USER`,
@@ -653,8 +657,9 @@ still uses. Technical file section 1 shows the organisation, its SRN and its rol
 `completeness_checks` warns while a device has no role. The roles are recorded only: they don't
 change workflows or which checks apply. Traced to URS-74.
 
-**New devices.** Creating a device (QA only) calls `services.setup_device_pms`, which copies
-`DEFAULT_PMS_SCHEDULES`. Edit those defaults, or the device's schedules in the admin.
+**New devices.** Creating a device (QA or a QMS admin) goes through `services.create_device`, which
+saves the device, makes the actor its QA and Device admin, and calls `services.setup_device_pms`
+(which copies `DEFAULT_PMS_SCHEDULES`). The web form and `manage.py create_device` both use it. Edit those defaults, or the device's schedules in the admin.
 
 **Software items.** Each device lists its own software items (`Device.software_items`, one per
 line), from its IEC 62304 architecture. `Record`, `Hazard` and `SoupItem` store the item's name in
@@ -887,7 +892,7 @@ Infrastructure is code; the full procedure is in [deployment.md](deployment.md).
 | `deploy/apache/` | Apache configuration and start-up script: HTTPS, security headers, blocks `/media/` and the public `/admin/`, proxies to the app |
 | `deploy/gunicorn.conf.py` | Workers, threads, timeouts (180 s for technical files) |
 | `deploy/scripts/backup.sh`, `restore.sh` | Checksummed backups with the latest audit hash; restore with verification and empty-target guard |
-| `deploy/ansible/` | `provision.yml` (server), `deploy.yml` (release), `restore-test.yml` (IQ-08) |
+| `deploy/ansible/` | `provision.yml` (server), `deploy.yml` (release), `restore-test.yml` (IQ-08); `site.example/` is the template for the site folder, which holds each server's real settings and secrets |
 | `.github/workflows/ci.yml` | Tests on PostgreSQL, `run_oq` artifact, infra lint, image build, smoke test, scan, push to GHCR |
 | `Makefile` | `make help` lists every shortcut |
 

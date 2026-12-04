@@ -1,5 +1,5 @@
 {% extends "qms/base.html" %}
-{% block title %}People · SAMD_QMS{% endblock %}
+{% block title %}People · {{ product_name }}{% endblock %}
 {% block content %}
 <h1>People</h1>
 <p class="muted small" style="max-width:760px">Everyone on the teams of the devices you can see, and their roles on each device. Roles apply to one device only. Device admins and QA on a device can change its roles, remove people and add people. Every change is recorded in the audit trail.</p>
@@ -59,9 +59,26 @@
 </div>
 {% endif %}
 
+{% if can_edit_people %}
+<div class="panel">
+  <h2 style="margin-top:0">Accounts and organisation-wide roles</h2>
+  <p class="small muted">Every active account. Edit a person's name, sign-in email address and the roles that apply on every device they can see. Only a QMS admin can do this. Nobody can change their own organisation-wide roles.</p>
+  <table>
+    <tr><th>Person</th><th>Email</th><th>Organisation-wide roles</th><th></th></tr>
+    {% for a in accounts %}
+    <tr>
+      <td><strong>{{ a.user.get_full_name|default:a.user.username }}</strong><br><span class="small muted">{{ a.user.username }}</span></td>
+      <td class="small">{{ a.user.email|default:"No email address" }}</td>
+      <td>{{ a.roles|join:", "|default:"None" }}</td>
+      <td style="width:1%;white-space:nowrap"><a class="btn secondary" style="padding:2px 10px" href="{% url 'qms:person_edit' a.user.pk %}">Edit</a></td>
+    </tr>
+    {% empty %}<tr><td colspan="4" class="muted">No accounts.</td></tr>{% endfor %}
+  </table>
+</div>
+{% else %}
 <div class="panel">
   <h2 style="margin-top:0">Organisation-wide roles</h2>
-  <p class="small muted">These apply on every device the person can see. Only an administrator sets them, in Admin.</p>
+  <p class="small muted">These apply on every device the person can see. Only a QMS admin sets them.</p>
   <table>
     <tr><th>Person</th><th>Roles</th></tr>
     {% for p in org_people %}
@@ -69,4 +86,5 @@
     {% empty %}<tr><td colspan="2" class="muted">None.</td></tr>{% endfor %}
   </table>
 </div>
+{% endif %}
 {% endblock %}

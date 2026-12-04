@@ -27,6 +27,10 @@ def app_forms():
                  "TrainingEffectivenessForm", "RetentionDecisionForm",
                  "ConformityRequirementForm"]:
         out.append((name, getattr(F, name)()))
+    from django.contrib.auth.models import AnonymousUser
+    from .models import DocumentVersion
+    out.append(("DocumentLinkForm", F.DocumentLinkForm(
+        user=AnonymousUser(), source=DocumentVersion(pk=1))))
     out.append(("TeamMemberForm", F.TeamMemberForm(device=None)))
     out.append(("TeamRolesForm", F.TeamRolesForm()))
     from .models import Device
@@ -36,12 +40,16 @@ def app_forms():
     return out
 
 
+NOT_PAGES = {"session_keepalive"}   # answers the idle-sign-out check with JSON; no page to explain
+
+
 def url_names():
     """SAMD_QMS's own pages, plus the sign-in library pages it links to."""
     names = {"socialaccount_connections"}
     for p in get_resolver().url_patterns:
         if isinstance(p, URLResolver) and p.namespace == "qms":
-            names |= {q.name for q in p.url_patterns if isinstance(q, URLPattern) and q.name}
+            names |= {q.name for q in p.url_patterns
+                      if isinstance(q, URLPattern) and q.name and q.name not in NOT_PAGES}
         elif isinstance(p, URLPattern) and p.name and p.name != "healthz":
             names.add(p.name)
     return names

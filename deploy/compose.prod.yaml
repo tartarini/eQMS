@@ -15,7 +15,8 @@ x-app: &app
     QMS_VERSION: ${QMS_VERSION}
     DJANGO_ALLOWED_HOSTS: ${QMS_DOMAIN:?set QMS_DOMAIN},app,127.0.0.1,localhost
     DJANGO_CSRF_TRUSTED_ORIGINS: https://${QMS_DOMAIN}
-    QMS_BASE_URL: https://${QMS_DOMAIN}
+    QMS_URL_PREFIX: ${QMS_URL_PREFIX:-}   # "" at the domain root, or e.g. /qms (see docs/deployment.md)
+    QMS_BASE_URL: https://${QMS_DOMAIN}${QMS_URL_PREFIX:-}
     QMS_ADMIN_HOSTS: localhost:8443     # Django admin only through the SSH tunnel (F7)
     DJANGO_DEBUG: "0"
     QMS_MIGRATE_ON_START: "0"
@@ -84,6 +85,8 @@ services:
     entrypoint: ["/bin/sh", "/usr/local/bin/qms-entrypoint.sh"]
     environment:
       QMS_DOMAIN: ${QMS_DOMAIN}
+      QMS_URL_PREFIX: ${QMS_URL_PREFIX:-}
+      QMS_TLS_NAME: ${QMS_TLS_NAME:-}
     ports:
       - "80:80"
       - "443:443"
@@ -92,7 +95,9 @@ services:
       - ./apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro,z
       - ./apache/qms.conf.template:/etc/apache2-templates/qms.conf.template:ro,z
       - ./apache/entrypoint.sh:/usr/local/bin/qms-entrypoint.sh:ro,z
-      - letsencrypt:/etc/letsencrypt:ro
+      # Certificates: the stack's own volume (certbot issues them), or a folder on the host
+      # (QMS_LETSENCRYPT_DIR, for certificates issued outside the stack, e.g. a wildcard).
+      - ${QMS_LETSENCRYPT_DIR:-letsencrypt}:/etc/letsencrypt:ro
       - acme_webroot:/var/www/certbot:ro
       - tls:/usr/local/apache2/tls
     depends_on:
@@ -116,6 +121,10 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
+        if [ -n "$$QMS_LETSENCRYPT_DIR" ]; then
+        echo "Certificates are managed outside this stack; certbot is idle.";
+        while :; do sleep 86400; done;
+        fi;
         until [ -s /etc/letsencrypt/live/$$QMS_DOMAIN/fullchain.pem ]; do
         certbot certonly --webroot -w /var/www/certbot -d $$QMS_DOMAIN
         -m $$ACME_EMAIL --agree-tos --non-interactive || sleep 3600; done;
@@ -123,6 +132,7 @@ services:
     environment:
       QMS_DOMAIN: ${QMS_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      QMS_LETSENCRYPT_DIR: ${QMS_LETSENCRYPT_DIR:-}
     volumes:
       - letsencrypt:/etc/letsencrypt
       - acme_webroot:/var/www/certbot

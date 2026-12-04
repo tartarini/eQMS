@@ -12,12 +12,14 @@
 # the "pre-deploy" backup first (see docs/deployment.md) - migrations are not reversed.
 - name: Deploy SAMD_QMS
   hosts: qms
-  become: true
-  become_user: "{{ deploy_user }}"
   gather_facts: false
   serial: 1
 
   vars:
+    # Connect as the deploy user, which owns /opt/samd_qms and is in the docker group. Its login
+    # key is admin_ssh_keys (provision.yml). No sudo is needed, and the admin account may not be
+    # allowed to become the deploy user.
+    ansible_user: "{{ deploy_user }}"
     compose: "docker compose --project-directory {{ qms_dir }} -f {{ qms_dir }}/compose.prod.yaml"
 
   pre_tasks:
@@ -29,8 +31,8 @@
           - vault_postgres_password is match('^[A-Za-z0-9_-]+$')
           - "'CHANGE-ME' not in (vault_django_secret_key ~ vault_postgres_password ~ vault_smtp_password)"
         fail_msg: >-
-          Secrets are missing or still placeholders. Create group_vars/qms/vault.yml from
-          vault.example.yml and encrypt it with ansible-vault.
+          Secrets are missing or still placeholders. In the site folder, create
+          group_vars/qms/vault.yml from vault.example.yml and encrypt it with ansible-vault.
       no_log: true
 
     - name: Refuse production without off-site backups and the signer rule (F5, F6)
@@ -44,12 +46,13 @@
             | reject('in', sso_enabled_providers) | list | length == 0
         fail_msg: >-
           Production needs off-site backups (backup_offsite_method: rsync or gdrive) and the
-          signer rule (qms_signer_sso_providers, qms_signer_email_domains) with a client id set
-          for each of those providers. See group_vars/production/vars.yml.
+          signer rule (qms_signer_sso_providers, qms_signer_email_domains). Each provider in the
+          rule needs a client id (group_vars/qms/vars.yml) and a secret (group_vars/qms/vault.yml).
+          See docs/single-sign-on.md.
       vars:
         sso_enabled_csv: >-
           {% for p in ['microsoft', 'google', 'github', 'orcid', 'linkedin'] -%}
-          {% if lookup('vars', 'sso_' ~ p ~ '_client_id') %}{{ p }},{% endif %}
+          {% if lookup('vars', 'sso_' ~ p ~ '_client_id') and lookup('vars', 'vault_sso_' ~ p ~ '_secret') %}{{ p }},{% endif %}
           {%- endfor %}
         sso_enabled_providers: "{{ sso_enabled_csv | trim | split(',') | reject('equalto', '') | list }}"
       when: "'production' in group_names"
@@ -109,8 +112,10 @@
       register: running
       changed_when: false
 
+    # Runs in a container from the image being deployed (just pulled), not the running one, so the
+    # backup uses the same PostgreSQL client version as the release. The entrypoint is bypassed.
     - name: Back up before changing anything
-      ansible.builtin.command: "{{ compose }} exec -T app /app/deploy/scripts/backup.sh pre-deploy"
+      ansible.builtin.command: "{{ compose }} run --rm --no-deps --entrypoint /app/deploy/scripts/backup.sh app pre-deploy"
       when: "'app' in running.stdout_lines"
       changed_when: true
 
@@ -133,7 +138,7 @@
 
     - name: Wait until the site answers over HTTPS
       ansible.builtin.uri:
-        url: "https://{{ qms_domain }}/healthz"
+        url: "https://{{ qms_domain }}{{ qms_url_prefix }}/healthz"
         return_content: true
       register: health
       until: health.status == 200 and health.json.version == qms_version
@@ -159,4 +164,4 @@
 
     - name: Summary
       ansible.builtin.debug:
-        msg: "SAMD_QMS {{ qms_version }} is live at https://{{ qms_domain }} — {{ audit.stdout }}"
+        msg: "{{ qms_product_name }} {{ qms_version }} is live at https://{{ qms_domain }}{{ qms_url_prefix }} — {{ audit.stdout }}"
