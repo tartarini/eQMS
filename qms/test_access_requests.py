@@ -149,9 +149,9 @@ class RegistrationTests(TestCase):
         request.session = SessionStore(self.client.session.session_key)
         request.user = AnonymousUser()
         request._messages = FallbackStorage(request)
-        sociallogin = SocialLogin(user=User(first_name="Ada", last_name="L"),
-                                  account=SocialAccount(provider="orcid",
-                                                        uid="0000-0002-1825-0097"))
+        account = SocialAccount(provider="orcid", uid="0000-0002-1825-0097")
+        sociallogin = SocialLogin(user=User(first_name="Ada", last_name="L"), account=account,
+                                  provider=account.get_provider(request))
         sociallogin.state = {"process": "login", "next": reverse("qms:access_request_details")}
         from allauth.core import context
         with context.request_context(request):
