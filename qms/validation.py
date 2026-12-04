@@ -634,7 +634,8 @@ REQUIREMENTS = [
       "test_two_factor.QmsTwoFactorTests.test_qms_pages_open_once_the_code_is_completed",
       "test_two_factor.QmsTwoFactorTests.test_sign_in_and_sign_out_stay_open_without_a_code",
       "test_two_factor.QmsTwoFactorOffTests.test_qms_pages_do_not_ask_for_a_code_when_the_setting_is_off",
-      "test_two_factor.SubPathTwoFactorTests.test_surveillance_pages_need_a_code_under_a_sub_path"],
+      "test_two_factor.SubPathTwoFactorTests.test_surveillance_pages_need_a_code_under_a_sub_path",
+      "test_two_factor.RecoveryCodesPageTests.test_download_and_replace_are_buttons"],
      []),
     ("URS-126", "Notifications", "Every notification is kept until it is sent, and is sent after "
      "the change that caused it commits. A change that is rolled back notifies nobody. A message "
@@ -643,6 +644,9 @@ REQUIREMENTS = [
      "and can open the page each one is about; nobody sees another person's notifications.", "M",
      ["test_inbox.InboxQueueTests.test_message_is_stored_per_person_and_sent_with_a_link",
       "test_inbox.InboxQueueTests.test_rolled_back_change_tells_nobody",
+      "test_links.SubPathLinkTests.test_a_page_link_has_the_sub_path_once",
+      "test_links.SubPathLinkTests.test_invitation_and_confirmation_links_have_the_sub_path_once",
+      "test_links.RootLinkTests.test_a_link_at_the_root_is_unchanged",
       "test_inbox.InboxQueueTests.test_nothing_is_stored_when_notifications_are_off",
       "test_inbox.InboxQueueTests.test_failed_send_is_kept_and_sent_on_the_next_run",
       "test_inbox.InboxQueueTests.test_gives_up_after_the_maximum_attempts",

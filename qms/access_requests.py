@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from . import notifications
 from . import workflow as wf
+from .links import app_url
 from .models import AccessRequest, DeviceMembership
 from .roles import can_manage_team, managed_devices, may_change_device_admin, org_roles
 from .services import TransitionError, require
@@ -107,8 +108,7 @@ def confirm_token(ar: AccessRequest) -> str:
 
 def send_confirmation(ar: AccessRequest) -> None:
     from django.urls import reverse
-    link = settings.QMS_BASE_URL.rstrip("/") + reverse("qms:access_request_confirm",
-                                                       args=[confirm_token(ar)])
+    link = app_url(reverse("qms:access_request_confirm", args=[confirm_token(ar)]))
     notifications.access_confirm_email(ar, link)
 
 
