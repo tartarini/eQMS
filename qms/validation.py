@@ -740,6 +740,84 @@ REQUIREMENTS = [
       "test_session.SessionPromptSettingsTests.test_signed_out_pages_have_no_prompt",
       "test_session.SessionPromptSettingsTests.test_login_explains_an_idle_sign_out"],
      []),
+    ("URS-126", "Access", "The roles the standards define are available on every device: "
+     "Regulatory affairs (decides complaint reportability, records reports to the MHRA, approves "
+     "and issues field safety notices) and Top management (closes management reviews with a "
+     "signature, reviews quality objectives).", "H",
+     ["test_standards.RoleTests.test_new_roles_are_working_roles_with_groups",
+      "test_standards.RoleTests.test_regulatory_affairs_decides_reportability_and_records_the_mhra_report",
+      "test_standards.RoleTests.test_top_management_closes_management_review"], []),
+    ("URS-127", "Risk", "QA can accept a hazard's residual risk only after the device's Clinical "
+     "Safety Officer has signed a clinical safety review of the hazard as it stands (DCB0129). Any "
+     "change to the hazard or its controls voids the review, and the Clinical Safety Officer who "
+     "signed it cannot also accept the risk.", "H",
+     ["test_standards.ClinicalSafetyReviewTests.test_qa_cannot_accept_until_the_cso_signs",
+      "test_standards.ClinicalSafetyReviewTests.test_cso_cannot_sign_a_hazard_that_is_not_ready",
+      "test_standards.ClinicalSafetyReviewTests.test_a_change_after_the_review_needs_a_new_review",
+      "test_standards.ClinicalSafetyReviewTests.test_the_cso_who_reviewed_cannot_also_accept",
+      "test_standards.ClinicalSafetyReviewTests.test_review_can_be_switched_off",
+      "test_standards.ClinicalSafetyReviewTests.test_hazard_page_offers_the_review_to_the_cso"],
+     []),
+    ("URS-128", "Records", "A CAPA records whether it is corrective or preventive before actions "
+     "are planned; a complaint not investigated needs a written reason signed independently by "
+     "QA; an audit that found nonconformities, and a management review that decided actions, "
+     "cannot close until linked to the CAPA or Change Request that carries them; design "
+     "plans, verification and validation are design records, and verification and validation "
+     "need their results.", "H",
+     ["test_standards.RecordWorkflowTests.test_capa_type_is_required_to_plan",
+      "test_standards.RecordWorkflowTests.test_complaint_not_investigated_needs_a_signed_justification",
+      "test_standards.RecordWorkflowTests.test_audit_nonconformities_must_go_to_a_capa",
+      "test_standards.RecordWorkflowTests.test_review_actions_must_be_tracked",
+      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results"], []),
+    ("URS-129", "Records", "Field safety notices (advisory notices) are recorded with their "
+     "reason, the action users must take and the recipients; approved by Regulatory affairs or QA "
+     "independently of the author; issued with the date and MHRA reference; and closed by QA with "
+     "evidence that recipients acted. Each step is signed.", "H",
+     ["test_standards.RecordWorkflowTests.test_field_safety_notice_workflow"], []),
+    ("URS-130", "Registers", "Measurable quality objectives are kept with the policy commitment, "
+     "measure and target; QA or top management add them and record each review with a "
+     "signature; results change only by a signed review and retired objectives are locked.", "M",
+     ["test_standards.QualityObjectiveTests.test_qa_or_top_management_adds_and_reviews_with_signature",
+      "test_standards.QualityObjectiveTests.test_results_change_only_by_review_and_retired_is_locked",
+      "test_standards.RegisterPageTests.test_pages_render_and_sign",
+      "test_standards.RegisterPageTests.test_other_teams_cannot_see_a_devices_register_entries"],
+     []),
+    ("URS-131", "Registers", "QA plans an internal audit programme per device: each process, its "
+     "scope and interval. The daily job raises an Internal Audit record before each audit is due, "
+     "never a second one while one is open, and moves the next due date on.", "M",
+     ["test_standards.AuditProgrammeTests.test_only_qa_plans_the_programme",
+      "test_standards.AuditProgrammeTests.test_due_audits_are_raised_once_and_the_date_moves_on",
+      "test_standards.AuditProgrammeTests.test_the_daily_job_raises_planned_audits",
+      "test_standards.RegisterPageTests.test_engineer_cannot_add_to_qa_registers"], []),
+    ("URS-132", "Training", "Competence for each role (education, training, skills, experience) is "
+     "recorded and assessed by QA with a signature, never by the person assessed; the "
+     "effectiveness of completed training is evaluated and signed by QA, never by the trainee.",
+     "M",
+     ["test_standards.CompetenceTests.test_qa_assesses_and_nobody_assesses_themselves",
+      "test_standards.CompetenceTests.test_training_effectiveness_is_evaluated_by_someone_else"],
+     []),
+    ("URS-133", "Records", "When a retention period ends, QA records with a signature whether to "
+     "retain the item for longer (with a date to decide again) or to approve disposal. Decisions "
+     "cannot be changed and nothing is deleted.", "M",
+     ["test_standards.RetentionDecisionTests.test_only_ended_retention_can_be_decided",
+      "test_standards.RetentionDecisionTests.test_retain_needs_a_future_date_and_hides_it_until_then",
+      "test_standards.RetentionDecisionTests.test_disposal_decision_closes_it_and_nothing_is_deleted"],
+     []),
+    ("URS-134", "Devices", "Each device keeps an Essential Requirements (UK MDR 2002) and/or GSPR "
+     "(EU MDR) checklist for the markets it is classified for: whether each requirement applies, "
+     "why not, the method of compliance and the evidence. The checklist goes into section 4 of "
+     "the technical file; incomplete rows are warnings, and errors once the device is on the "
+     "market.", "H",
+     ["test_standards.ConformityTests.test_seed_is_idempotent_and_follows_the_markets",
+      "test_standards.ConformityTests.test_rows_need_a_decision_justification_or_evidence",
+      "test_standards.ConformityTests.test_technical_file_lists_the_checklist_and_its_gaps",
+      "test_standards.ConformityTests.test_checklist_page_adds_and_edits_rows"], []),
+    ("URS-135", "Documents", "External documents (standards, regulations, guidance) are controlled "
+     "documents of their own type with their issuer; each SOUP version records how it was "
+     "verified before use, and the technical file lists SOUP with no verification.", "M",
+     ["test_standards.ExternalDocumentAndSoupTests.test_external_documents_have_their_own_numbers",
+      "test_standards.ExternalDocumentAndSoupTests.test_soup_verification_needs_a_method_and_is_flagged_in_the_technical_file"],
+     []),
 ]
 
 

@@ -49,15 +49,17 @@ Add evidence such as logs, test reports and screenshots under **Attachments**. Y
 1. Log it straight away as a **Complaint** and set **Date aware** to the day the organisation first heard of it. Record the reporter's role, never patient identifiers.
 2. Set the source, then **Start investigation**.
 3. Write the investigation summary, set patient-safety impact, then **Ready for reportability decision**.
-4. QA or the Clinical Safety Officer sets **Reportable to MHRA** (*Yes* or *No*) with a rationale.
+4. QA, the Clinical Safety Officer or Regulatory affairs sets **Reportable to MHRA** (*Yes* or *No*) with a rationale.
 5. If *Yes*, create an Incident and link the complaint to it as **escalated to**. Then **Record decision and close** with a signature.
 6. Link any Problem Report or CAPA the complaint triggered.
+
+If a complaint needs no investigation, for example a duplicate of one already investigated, write the **Reason for not investigating** and QA chooses **Do not investigate (with justification)**, signed by someone other than the author. The complaint goes straight to the reportability decision (ISO 13485 8.2.2).
 
 ## Report an incident to the MHRA
 
 1. Creating an Incident immediately emails QA and the Clinical Safety Officers on the device's team.
 2. Set **Date aware** and the **Deadline category**. The record shows the **Report due** date, and the dashboard flags it in red once overdue.
-3. Submit the report to the MHRA outside SAMD_QMS, then enter the **MHRA reference** and click **Record MHRA report** (QA or Clinical Safety Officer, signed).
+3. Submit the report to the MHRA outside SAMD_QMS, then enter the **MHRA reference** and click **Record MHRA report** (QA, Clinical Safety Officer or Regulatory affairs, signed).
 4. **Start follow-up**, then **Final report submitted** once the investigation summary is complete.
 5. QA closes it with a resolution and a signature.
 
@@ -66,7 +68,7 @@ Reporting deadlines in the system are a reminder only. Always check the current 
 ## Run a CAPA
 
 1. Create a CAPA and link the records that triggered it.
-2. **Start root-cause analysis**, record the root cause, then **Plan actions**.
+2. **Start root-cause analysis**, record the root cause and the **CAPA type** (corrective for a nonconformity that happened, preventive for one that could), then **Plan actions**.
 3. QA approves the plan with a signature (not the author).
 4. Implement the actions. Add verification evidence and an **Effectiveness check due** date, then **Start effectiveness check**.
 5. On the due date, QA either closes it as effective (signed, with the outcome and risk-file status) or sends it back to Implementing with a comment.
@@ -89,10 +91,19 @@ Post-market surveillance tasks are created automatically 30 days before they're 
 
 ## Internal audits, management reviews and nonconforming product
 
-- **Internal audit:** start only when the lead auditor (the record's owner) is different from the auditee. QA closes the audit with a signature from someone other than the person who created the record.
-- **Management review:** QA records the review as held once the inputs are written down, then records the decisions and resource needs and closes it with a signature. The review is recorded against one device; for a multi-device organisation, record a review on each device or keep the QMS-wide minutes as a document.
+- **Internal audit:** start only when the lead auditor (the record's owner) is different from the auditee. The audit report records the **Audit findings**; if nonconformities were found, link the audit to a CAPA ("escalated to" or "triggered") before it can close. QA closes the audit with a signature from someone other than the person who created the record. Audits are planned in the [internal audit programme](/help/registers/#internal-audit-programme), which raises them automatically.
+- **Management review:** QA records the review as held once the inputs are written down. The decisions and resource needs are recorded and **Top management** closes it with a signature (ISO 13485 5.6). If the review decided on actions, set **Actions decided** to Yes and link the CAPA or Change Request that carries them first. The review is recorded against one device; for a multi-device organisation, record a review on each device or keep the QMS-wide minutes as a document.
 - **Nonconforming product:** QA records the disposition with a signature from someone other than the person who created the record. A **use as is under concession** disposition needs a written justification and the risk file checked first. The disposition is then verified before the record closes.
-- **Design control:** a design input or output is submitted for review with its acceptance criteria, and QA approves it with a signature from someone other than the person who created it. A design review also needs its participants and date. Approved design records are locked; a change to them goes through a Change Request.
+- **Design control:** a design and development plan, input, output, verification or validation is submitted for review with its acceptance criteria, and QA approves it with a signature from someone other than the person who created it. A design review also needs its participants and date. Design verification and validation also need their results under **Verification evidence**. Approved design records are locked; a change to them goes through a Change Request.
+
+## Field safety notices
+
+A Field Safety Notice (FSN) records an advisory notice or field safety corrective action: telling users to stop using a version, update, or check past results (ISO 13485 7.2.3, 8.3.3).
+
+1. Create the notice, link the Incident, Complaint or CAPA behind it, and record the reason, the **Action users must take** and the **Recipients**.
+2. Regulatory affairs or QA approves the notice with a signature (not the author).
+3. Send it and notify the MHRA outside SAMD_QMS, then record the **Date issued** and **MHRA reference** with **Record issue and MHRA notification** (signed).
+4. When recipients have acted, record the evidence (acknowledgements, update rates) and the outcome; QA closes it with a signature.
 
 ## Retention
 

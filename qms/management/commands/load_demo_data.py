@@ -1,4 +1,6 @@
 """Example content for three devices, for trying the QMS. Never run in production."""
+from datetime import date, timedelta
+
 from django.contrib.auth.models import Group, User
 from django.core.files.base import ContentFile
 from django.core.management import call_command
@@ -129,7 +131,20 @@ class Command(BaseCommand):
                     verified=True).save(_actor=eng)
         h.severity_residual, h.probability_residual = 4, 1
         h.save(_actor=eng)
+        services.signoff_hazard(h, cso, PW, "Clinically acceptable with specialist referral")
         services.accept_hazard(h, qa, PW, "Residual risk acceptable")
+        # QMS registers: the conformity checklist, a quality objective and the audit programme.
+        from qms import conformity
+        from qms.models import AuditProgrammeItem, QualityObjective
+        conformity.seed(skn, "uk_mdr", actor=qa)
+        QualityObjective(title="Close CAPAs on time", measure="Days from CAPA opened to closed",
+                         target="90% of CAPAs closed within 90 days", device=None,
+                         policy_link="We correct problems promptly and learn from them.",
+                         owner=qa).save(_actor=qa)
+        AuditProgrammeItem(device=skn, area="Design and development",
+                           scope="ISO 13485 7.3; IEC 62304 5; the software development plan",
+                           interval_months=12,
+                           next_due=date.today() + timedelta(days=60)).save(_actor=qa)
         Hazard(device=skn, title="Result sent to wrong GP practice", hazard="Misrouted report",
                harm="Privacy breach; delayed care", software_item="Clinician portal",
                severity_initial=3, probability_initial=2).save(_actor=eng)

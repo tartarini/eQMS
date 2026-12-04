@@ -31,6 +31,10 @@ To link a version, open **Lineage**, expand **Link to another document version**
 
 Each document has a review period (24 months by default). As the review date approaches it appears on the dashboard. The owner and device QA are emailed once at 60, 30, 7 and 0 days before the review date, and once when it is overdue. If nothing needs changing, QA records a signed **Periodic review: no change needed**, which resets the date; otherwise create a new version. To retire a document, QA uses **Withdraw document** with a signed reason.
 
+## External documents
+
+Standards, regulations and guidance you rely on are controlled too (ISO 13485 4.2.4). Add each as a document of type **External document** (EXT): the title, who **Issued by**, and a version whose number is the edition in use, with the file if your licence allows. At each periodic review, check whether a newer edition has been published and, if so, add it as a new version.
+
 ## Import and export
 
 **Export folder (zip)** downloads every effective document you can see as a folder per document, under its device and type. Each folder holds a markdown file with the document's details and text (or a pointer to its file) and the controlled file itself. The download also includes an index of all documents and a manifest of file checksums.

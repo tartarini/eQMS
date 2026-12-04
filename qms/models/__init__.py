@@ -11,6 +11,8 @@ from .devices import (CLASSIFICATION_FIELDS, CLASSIFICATIONS, EU_CLASSES, UK_CLA
                       DeviceMembership, GATES_BY_ROUTE, StageGate, TechnicalFileBuild)
 from .notifications import Notification  # noqa
 from .invitations import Invitation  # noqa
+from .quality import (AuditProgrammeItem, CompetenceRecord, ConformityRequirement,  # noqa
+                      QualityObjective, RetentionDecision)
 from .access_requests import AccessRequest  # noqa
 from .organisation import (AUTHORISED_REP as AUTHORISED_REP_ROLE,  # noqa
                            DISTRIBUTOR as DISTRIBUTOR_ROLE, IMPORTER as IMPORTER_ROLE,

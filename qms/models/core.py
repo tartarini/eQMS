@@ -235,6 +235,8 @@ AUDITED_FIELDS = [
     "resolution", "due_date", "period_start", "period_end",
     "audit_scope", "auditee_id", "planned_date", "attendees", "review_inputs", "resource_needs",
     "nc_disposition", "concession_justification", "design_element", "acceptance_criteria",
+    "capa_type", "no_investigation_reason", "audit_findings", "actions_raised", "fsca_action",
+    "fsca_recipients", "issued_on", "audit_programme_id",
 ]
 
 
@@ -336,12 +338,44 @@ class Record(models.Model):
                   "user. Required before a concession is approved.")
 
     # Design control (7.3.3 to 7.3.5)
-    design_element = models.CharField("Design element", max_length=10, blank=True,
+    design_element = models.CharField("Design element", max_length=20, blank=True,
                                       choices=wf.DESIGN_ELEMENTS)
     acceptance_criteria = models.TextField(
         "Acceptance criteria", blank=True,
         help_text="The measurable criteria the design must meet, or the requirements it must "
                   "satisfy.")
+
+    # CAPA type (8.5.2 corrective, 8.5.3 preventive)
+    capa_type = models.CharField(
+        "CAPA type", max_length=12, blank=True, choices=wf.CAPA_TYPES,
+        help_text="Corrective for a nonconformity that happened; preventive for one that could.")
+
+    # Complaint not investigated (8.2.2)
+    no_investigation_reason = models.TextField(
+        "Reason for not investigating", blank=True,
+        help_text="Why this complaint needs no investigation, e.g. a duplicate of a complaint "
+                  "already investigated. Signed by QA.")
+
+    # Internal audit result (8.2.4) and management review actions (5.6.3)
+    audit_findings = models.CharField(
+        "Audit findings", max_length=20, blank=True, choices=wf.AUDIT_FINDINGS,
+        help_text="Nonconformities must be linked to a CAPA before the audit closes.")
+    actions_raised = models.CharField(
+        "Actions decided", max_length=10, blank=True, choices=[("yes", "Yes"), ("no", "No")],
+        help_text="Did the review decide on improvements or changes? If yes, link the CAPA or "
+                  "Change Request that carries them.")
+    audit_programme = models.ForeignKey(
+        "AuditProgrammeItem", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="audits", editable=False)
+
+    # Field safety notice / advisory notice (7.2.3, 8.3.3)
+    fsca_action = models.TextField(
+        "Action users must take", blank=True,
+        help_text="What the notice tells users to do, and by when.")
+    fsca_recipients = models.TextField(
+        "Recipients", blank=True,
+        help_text="Who receives the notice: sites, deploying organisations, users.")
+    issued_on = models.DateField("Date issued", null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

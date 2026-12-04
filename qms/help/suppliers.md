@@ -17,3 +17,5 @@ QA only.
 The **SOUP list** (software of unknown provenance) records every third-party library, model or component in your devices' software: name, exact version, which devices and software items use it, purpose, licence and safety class.
 
 At least monthly, normally during the SOUP review PMS activity, check each item for published anomalies and vulnerabilities, update **Known anomalies**, and set **Last anomaly review** to today. Items not reviewed for 35 days are flagged.
+
+Before a new version of an item is used, verify it (ISO 13485 7.4.3): run the tests, review its release notes and known anomalies, check its checksum or signature, and record how in **Verification of this version** with the **Verified on** date. The technical file lists items with no verification.

@@ -11,3 +11,5 @@ You can only sign off your own training, and only for the current effective vers
 - On a document's page, use **Require training** to choose which roles must be trained on it. People already in that role are assigned the current version straight away. For a device document, only that device's team is assigned it.
 - New joiners are assigned their training automatically by the daily job.
 - **Training → Training matrix** shows everyone against every document: completed, due, overdue or not required.
+
+QA also checks that completed training was effective: see [Training effectiveness](/help/registers/#training-effectiveness).

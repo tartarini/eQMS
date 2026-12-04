@@ -8,12 +8,14 @@ from django.core.validators import MaxValueValidator
 
 from . import workflow as wf
 from .models import (AUTHORISED_REP_ROLE, MANUFACTURER_ROLE, OPERATOR_ROLE_LABELS,
-                     OPERATOR_ROLES, Attachment, Device, Document, DocumentLink, DocumentVersion,
-                     Hazard, Organisation, Record, RecordLink, RiskControl, SoupItem, Supplier,
-                     join_operator_roles, parse_operator_roles)
+                     OPERATOR_ROLES, Attachment, AuditProgrammeItem, CompetenceRecord,
+                     ConformityRequirement, Device, Document, DocumentLink, DocumentVersion,
+                     Hazard, Organisation, QualityObjective, Record, RecordLink, RetentionDecision,
+                     RiskControl, SoupItem, Supplier, TrainingAssignment, join_operator_roles,
+                     parse_operator_roles)
 
 DATE_FIELDS = {"date_aware", "effectiveness_due", "due_date", "period_start", "period_end",
-               "planned_date",
+               "planned_date", "issued_on", "verified_on", "next_due", "next_review",
                "last_anomaly_review"}
 TEXTAREAS = {"description", "investigation_summary", "root_cause", "impact_analysis",
              "audit_scope", "attendees", "review_inputs", "resource_needs",
@@ -22,7 +24,10 @@ TEXTAREAS = {"description", "investigation_summary", "root_cause", "impact_analy
              "hazardous_situation", "harm", "benefit_risk_rationale", "scope", "notes",
              "purpose", "known_anomalies", "intended_purpose", "intended_users",
              "patient_population", "contraindications", "classification_rule", "manufacturer",
-             "uk_responsible_person", "standards_applied", "software_items"}
+             "uk_responsible_person", "standards_applied", "software_items",
+             "no_investigation_reason", "fsca_action", "fsca_recipients", "verification",
+             "policy_link", "measure", "education", "qualifications", "experience",
+             "justification", "method", "evidence"}
 
 
 def _widgets(field_names):
@@ -187,7 +192,7 @@ class DocumentForm(DeviceScopedForm, forms.ModelForm):
     class Meta:
         model = Document
         fields = ["title", "doc_type", "device", "tech_file_section", "description", "owner",
-                  "review_period_months"]
+                  "review_period_months", "issuer"]
         widgets = _widgets(fields)
 
     def __init__(self, *args, **kwargs):
@@ -293,8 +298,15 @@ class SoupItemForm(DeviceScopedForm, forms.ModelForm):
     class Meta:
         model = SoupItem
         fields = ["name", "version", "supplier", "devices", "software_item", "purpose", "licence",
-                  "safety_class", "known_anomalies", "last_anomaly_review", "active"]
+                  "safety_class", "known_anomalies", "last_anomaly_review", "verification",
+                  "verified_on", "active"]
         widgets = _widgets(fields)
+
+    def clean(self):
+        data = super().clean()
+        if data.get("verified_on") and not (data.get("verification") or "").strip():
+            self.add_error("verification", "Say how this version was verified.")
+        return data
 
 
 # --- devices -----------------------------------------------------------------------------
@@ -579,3 +591,83 @@ class DocumentImportForm(forms.Form):
         widget=_MultiFileInput(attrs={"accept": ".md,.zip"}),
         help_text="Markdown (.md) files, or a zip archive of them.")
 
+
+
+# --- QMS registers (quality objectives, audit programme, competence, retention, conformity) ---
+
+PASSWORD = dict(label="Password or signing PIN", widget=forms.PasswordInput)
+
+
+class QualityObjectiveForm(DeviceScopedForm, forms.ModelForm):
+    class Meta:
+        model = QualityObjective
+        fields = ["title", "device", "policy_link", "measure", "target", "owner",
+                  "review_period_months"]
+        widgets = _widgets(fields)
+
+
+class ObjectiveReviewForm(forms.Form):
+    outcome = forms.ChoiceField(choices=QualityObjective.STATUSES, label="Status after review")
+    result = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), label="Measured result")
+    password = forms.CharField(**PASSWORD)
+
+
+class AuditProgrammeItemForm(DeviceScopedForm, forms.ModelForm):
+    class Meta:
+        model = AuditProgrammeItem
+        fields = ["device", "area", "scope", "interval_months", "next_due", "active"]
+        widgets = _widgets(fields)
+
+
+class CompetenceRecordForm(DeviceScopedForm, forms.ModelForm):
+    class Meta:
+        model = CompetenceRecord
+        fields = ["user", "role", "device", "education", "qualifications", "experience",
+                  "evidence", "next_review"]
+        widgets = _widgets(fields)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        self.fields["user"].queryset = get_user_model().objects.filter(is_active=True) \
+            .order_by("username")
+
+
+class CompetenceAssessmentForm(forms.Form):
+    outcome = forms.ChoiceField(choices=[c for c in CompetenceRecord.STATUSES
+                                         if c[0] != "pending"])
+    assessment = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}),
+                                 label="Basis of the assessment")
+    next_review = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}),
+                                  label="Next review")
+    password = forms.CharField(**PASSWORD)
+
+
+class TrainingEffectivenessForm(forms.Form):
+    outcome = forms.ChoiceField(choices=TrainingAssignment.EFFECTIVENESS)
+    method = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}),
+                             label="How effectiveness was checked")
+    password = forms.CharField(**PASSWORD)
+
+
+class RetentionDecisionForm(forms.Form):
+    object_type = forms.CharField(widget=forms.HiddenInput)
+    object_ref = forms.CharField(widget=forms.HiddenInput)
+    decision = forms.ChoiceField(choices=RetentionDecision.DECISIONS)
+    retain_until = forms.DateField(required=False, label="Decide again on",
+                                   widget=forms.DateInput(attrs={"type": "date"}))
+    rationale = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}))
+    password = forms.CharField(**PASSWORD)
+
+
+class ConformityRequirementForm(forms.ModelForm):
+    class Meta:
+        model = ConformityRequirement
+        fields = ["applies", "justification", "method", "evidence"]
+        widgets = _widgets(fields)
+
+    def clean(self):
+        data = super().clean()
+        if data.get("applies") == "no" and not (data.get("justification") or "").strip():
+            self.add_error("justification", "Say why it does not apply.")
+        return data

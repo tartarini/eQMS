@@ -54,6 +54,12 @@
     <div class="panel">
       <h2 style="margin-top:0">Next steps</h2>
       {% if h.status == "open" %}
+        {% if cso_required %}
+        <strong>Clinical safety review</strong> <span class="badge warn">Clinical Safety Officer signs</span>
+        {% if signoff %}<p class="small">Signed by {{ signoff.signer_name }} on {{ signoff.signed_at|date:"d M Y H:i" }}. Any change to the hazard or its controls needs a new review.</p>
+        {% elif signoff_blockers %}<ul class="blockers">{% for b in signoff_blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+        {% else %}<form method="post" action="{% url 'qms:hazard_action' h.ref 'signoff' %}" style="margin:8px 0 16px">{% csrf_token %}{{ sign_form.as_p }}<button class="btn">Sign clinical safety review</button></form>{% endif %}
+        {% endif %}
         <strong>Accept residual risk</strong> <span class="badge warn">signature</span>
         {% if blockers %}<ul class="blockers">{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul>
         {% else %}<form method="post" action="{% url 'qms:hazard_action' h.ref 'accept' %}" style="margin-top:8px">{% csrf_token %}{{ sign_form.as_p }}<button class="btn">Accept and sign</button></form>{% endif %}

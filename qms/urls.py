@@ -1,7 +1,7 @@
 from django.urls import path
 
 from . import (views, views_access, views_devices, views_docs, views_help, views_inbox,
-               views_invitations, views_risk, views_session)
+               views_invitations, views_quality, views_risk, views_session)
 
 app_name = "qms"
 
@@ -105,6 +105,25 @@ urlpatterns = [
          name="techfile_download"),
     path("technical-files/<int:pk>/approve/", views_devices.techfile_approve,
          name="techfile_approve"),
+    # QMS registers
+    path("registers/", views_quality.registers, name="registers"),
+    path("objectives/", views_quality.objective_list, name="objective_list"),
+    path("objectives/new/", views_quality.objective_create, name="objective_create"),
+    path("objectives/<str:ref>/", views_quality.objective_detail, name="objective_detail"),
+    path("objectives/<str:ref>/edit/", views_quality.objective_edit, name="objective_edit"),
+    path("audit-programme/", views_quality.audit_programme, name="audit_programme"),
+    path("audit-programme/new/", views_quality.programme_create, name="programme_create"),
+    path("audit-programme/<int:pk>/edit/", views_quality.programme_edit, name="programme_edit"),
+    path("competence/", views_quality.competence_list, name="competence_list"),
+    path("competence/new/", views_quality.competence_create, name="competence_create"),
+    path("competence/<str:ref>/", views_quality.competence_detail, name="competence_detail"),
+    path("competence/<str:ref>/edit/", views_quality.competence_edit, name="competence_edit"),
+    path("training/<int:pk>/effectiveness/", views_quality.training_evaluate,
+         name="training_evaluate"),
+    path("retention/", views_quality.retention, name="retention"),
+    path("devices/<str:code>/conformity/", views_quality.conformity_checklist,
+         name="conformity_checklist"),
+    path("conformity/<int:pk>/edit/", views_quality.conformity_edit, name="conformity_edit"),
     # Audit and account
     path("audit/", views.audit_log, name="audit_log"),
     path("audit.csv", views.audit_export, name="audit_export"),

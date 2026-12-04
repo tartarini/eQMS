@@ -75,9 +75,15 @@ qms/
     documents.py        Document, DocumentVersion, TrainingRequirement, TrainingAssignment
     risk.py             Hazard, RiskControl, risk_level()
     suppliers.py        Supplier, SoupItem
+    quality.py          QualityObjective, AuditProgrammeItem, CompetenceRecord,
+                        RetentionDecision, ConformityRequirement
   views.py              dashboard, records, attachments, audit, signing PIN
   views_docs.py         documents and training
   views_risk.py         hazards, controls, suppliers, SOUP
+  views_quality.py      QMS registers: quality objectives, audit programme, competence and
+                        training effectiveness, retention decisions, conformity checklists
+  conformity.py         Essential Requirements (UK MDR 2002) and GSPR (EU MDR) checklist rows,
+                        and seeding them for a device
   views_devices.py      devices, device switcher, teams and roles, technical file pages,
                         the organisation profile
   views_invitations.py  invite people, invitations list, the accept page (/invite/<token>/)
@@ -123,6 +129,9 @@ qms/
   test_roles.py         roles per device, Device admin, team pages, the 0004 migration (16 tests)
   test_invitations.py   inviting, the emailed link, expiry, resend, revoke, accepting (16 tests)
   test_doc_route.py     the documentation route's stages, gates, diagram and sign-off (14 tests)
+  test_standards.py     roles the standards define, the CSO's clinical safety review, CAPA type,
+                        complaints not investigated, audit and review follow-up, field safety
+                        notices, design V&V, the QMS registers and conformity checklists (34 tests)
   management/commands/run_oq.py   operational qualification run and traced evidence
 ```
 
@@ -189,7 +198,12 @@ erDiagram
 | `TrainingAssignment` | — | User × version, with due date and completion. Locked once completed. |
 | `Hazard` | `HAZ-001` | Belongs to one device. Initial and residual severity/probability (1–5). `open → accepted / retired`. |
 | `RiskControl` | `HAZ-001/RC-<id>` | Type, implementing CR, evidence, verified flag. Editable only while the hazard is open. |
-| `Supplier`, `SoupItem` | — | Supplier status changes only by signed evaluation. |
+| `Supplier`, `SoupItem` | — | Supplier status changes only by signed evaluation. A SOUP item records how its version was verified (`verification`, `verified_on`). |
+| `QualityObjective` | `QO-001` | Measure, target, policy link. Status, result and next review change only by `review_objective` (signed, QA or Top management). Retired is locked. |
+| `AuditProgrammeItem` | `AP-<id>` | Device, process, scope, interval, next due. `generate_planned_audits` raises Internal Audit records (`Record.audit_programme`). |
+| `CompetenceRecord` | `COMP-001` | Person, role, device (optional), education, training, experience, evidence. `assess_competence` (QA, not self) locks it. |
+| `RetentionDecision` | `RET-<id>` | Retain (with a date) or disposal approved, for an item whose retention has ended. Signed; immutable. |
+| `ConformityRequirement` | `CODE/UK_MDR-12.1a` | One ER or GSPR row per device: applies, justification, method, evidence. Seeded by `conformity.seed`; rendered in technical file section 4. |
 | `Signature` | — | Points at a `Record`, or at any other object by `object_type` + `object_ref`. |
 | `AuditEvent` | — | Same addressing as `Signature`. |
 | `SigningPin` | — | Hashed with Django's password hasher. |
@@ -337,16 +351,42 @@ mean no restriction. URS-24, `qms/test_signer_identity.py`.
 
 Signature meanings in use: *Approval*, *Approved stage gate*, *Reportability decision*, *Regulatory submission*,
 *Review*, *Document approval*, *Periodic review: no change needed*, *Document withdrawal*,
-*Read and understood*, *Risk acceptance*, *Hazard retirement*, *Supplier evaluation*.
+*Read and understood*, *Clinical safety review*, *Risk acceptance*, *Hazard retirement*,
+*Supplier evaluation*, *Management review approval*, *Decision not to investigate*,
+*Field safety notice approval*, *Design approval*, *Disposition approval*,
+*Quality objective review*, *Competence assessment*, *Training effectiveness*,
+*Retention decision*.
+
+**Clinical safety review.** `services.clinical_signoff(hazard)` returns the Clinical Safety
+Officer's *Clinical safety review* signature only while its state hash still matches the hazard
+and no risk control of the hazard has an audit event after it. `hazard_acceptance_blockers` adds
+a blocker while there is none (when `QMS_RISK_CSO_SIGNOFF`), and `accept_hazard` refuses a QA
+signer who signed that review. `signoff_hazard` requires the same readiness checks as acceptance
+(`_risk_ready_blockers`).
 
 ## Access control and single sign-on
 
 ### Roles
 
-Four roles (constants in `workflow.py`): the working roles `Engineer`, `QA` and
-`Clinical Safety Officer` (`wf.ANY_ROLE`), and `Device admin`, which invites people and manages a
-device's team but has no approval powers (`wf.ROLES` is all four; `wf.TEAM_MANAGERS` is Device
-admin and QA). Roles are held **per device**; see [Roles per device](#roles-per-device).
+Six roles (constants in `workflow.py`): the working roles `Engineer`, `QA`,
+`Clinical Safety Officer`, `Regulatory affairs` and `Top management` (`wf.ANY_ROLE`), and
+`Device admin`, which invites people and manages a device's team but has no approval powers
+(`wf.ROLES` is all six; `wf.TEAM_MANAGERS` is Device admin and QA). Roles are held **per device**;
+see [Roles per device](#roles-per-device).
+
+The roles map to what the standards ask for (the full list of sign-offs per role, with the
+approval workflow diagram, is in [Roles and approvals](roles-and-approvals.md)):
+
+| Role | Standard | Signs |
+| --- | --- | --- |
+| QA | ISO 13485 5.5.2 (management representative), 8.2.4 | Most approvals: records, documents, CAPA plans, changes, risk acceptance, technical files, supplier evaluations, competence, training effectiveness, retention decisions |
+| Clinical Safety Officer | DCB0129 (a registered clinician) | The clinical safety review of each hazard before QA accepts its risk (`QMS_RISK_CSO_SIGNOFF`); reportability; MHRA reports |
+| Regulatory affairs | EU MDR Art. 15 (PRRC); the regulatory lead under UK MDR 2002 | Reportability; MHRA reports; field safety notice approval and issue (`wf.VIGILANCE_SIGNERS`) |
+| Top management | ISO 13485 5.1, 5.6; ISO 14971 4.2 | Closing management reviews; quality objective reviews |
+| Engineer | IEC 62304 (no named roles) | Everyday steps; no approvals |
+
+Migration `0013` creates the `Regulatory affairs` and `Top management` groups for
+organisation-wide use.
 
 Pages are gated by `access.qms_member` (login **and** a working role on some device or
 organisation-wide; superusers always pass) or, for device and team pages, `access.team_member`
@@ -438,6 +478,8 @@ the media directory publicly.
 | `QMS_VIGILANCE_DEADLINES` | 2 / 10 / 15 days | Incident deadline categories and days from date aware. Verify against MHRA guidance. |
 | `QMS_REQUIRE_INDEPENDENT_APPROVAL` | `True` | Enforce `independent` transitions and author ≠ approver for documents |
 | `QMS_PMS_HORIZON_DAYS` | `30` | How far ahead PMS activities are created |
+| `QMS_AUDIT_HORIZON_DAYS` | `30` | How far ahead planned internal audits are raised from the audit programme |
+| `QMS_RISK_CSO_SIGNOFF` | env, `true` | The Clinical Safety Officer's clinical safety review is required before risk acceptance (DCB0129) |
 | `QMS_TRAINING_DUE_DAYS` | `14` | Training due date after assignment |
 | `QMS_INVITATION_DAYS` | `14` | Default expiry of an invitation link |
 | `QMS_INVITATION_MAX_DAYS` | `30` | Longest expiry an inviter can choose |

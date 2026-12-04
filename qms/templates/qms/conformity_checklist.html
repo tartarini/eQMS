@@ -1,0 +1,26 @@
+{% extends "qms/base.html" %}
+{% block title %}Conformity checklist {{ device.code }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:device_detail' device.code %}">{{ device.name }}</a> · technical file section 4</p>
+<h1>Conformity checklist</h1>
+<p class="muted small" style="max-width:760px">For each requirement, record whether it applies, why not if it doesn't, the method of compliance (standard or own method) and the controlled evidence. The summaries are prompts, not the legal text: check them against the regulation.{% if gaps %} <span class="badge warn">{{ gaps }} row(s) incomplete</span>{% endif %}</p>
+{% for code, label, present in frameworks %}{% if not present %}
+<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="framework" value="{{ code }}"><button class="btn">Add the {{ label }}</button></form>
+{% endif %}{% endfor %}
+{% regroup rows by get_framework_display as groups %}
+{% for g in groups %}
+<h2 style="margin-top:24px">{{ g.grouper }}</h2>
+<div class="panel">
+<table>
+  <tr><th style="width:7%">No.</th><th>Requirement</th><th style="width:10%">Applies</th><th>Method / justification</th><th>Evidence</th></tr>
+  {% for r in g.list %}
+  <tr id="req-{{ r.pk }}"><td><a href="{% url 'qms:conformity_edit' r.pk %}">{{ r.number }}</a></td>
+    <td class="small">{{ r.requirement }}</td>
+    <td>{% if r.applies %}{{ r.get_applies_display }}{% else %}<span class="badge warn">undecided</span>{% endif %}</td>
+    <td class="small" style="white-space:pre-wrap">{% if r.applies == "no" %}{{ r.justification }}{% else %}{{ r.method }}{% endif %}</td>
+    <td class="small" style="white-space:pre-wrap">{{ r.evidence }}{% if r.gap %} <span class="badge warn">{{ r.gap }}</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% empty %}<p class="muted">No checklist yet. Add the checklist for each market the device is placed on.</p>{% endfor %}
+{% endblock %}

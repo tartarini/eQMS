@@ -21,7 +21,11 @@ def app_forms():
     out = [(f"record:{t}", F.record_form_class(t)()) for t, _ in wf.RECORD_TYPES]
     for name in ["SignForm", "LinkForm", "AttachmentForm", "DocumentForm", "VersionForm",
                  "TrainingRequirementForm", "HazardForm", "RiskControlForm", "SupplierForm",
-                 "SupplierEvaluationForm", "SoupItemForm", "DeviceForm", "OrganisationForm"]:
+                 "SupplierEvaluationForm", "SoupItemForm", "DeviceForm", "OrganisationForm",
+                 "QualityObjectiveForm", "ObjectiveReviewForm", "AuditProgrammeItemForm",
+                 "CompetenceRecordForm", "CompetenceAssessmentForm",
+                 "TrainingEffectivenessForm", "RetentionDecisionForm",
+                 "ConformityRequirementForm"]:
         out.append((name, getattr(F, name)()))
     from django.contrib.auth.models import AnonymousUser
     from .models import DocumentVersion

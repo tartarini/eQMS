@@ -1,0 +1,272 @@
+"""QMS registers that ISO 13485 asks for beyond the quality records.
+
+* ``QualityObjective``   measurable quality objectives and their reviews (5.4.1)
+* ``AuditProgrammeItem`` the internal audit programme: what is audited, and how often (8.2.4)
+* ``CompetenceRecord``   competence for a role: education, training, skills, experience (6.2)
+* ``RetentionDecision``  the recorded decision when a retention period ends (4.2.4, 4.2.5)
+* ``ConformityRequirement`` the Essential Requirements (UK MDR 2002) or General Safety and
+  Performance Requirements (EU MDR) checklist for a device's technical file
+
+Each is audited and never deleted. Status changes go through ``qms.services`` with an electronic
+signature.
+"""
+from datetime import date
+
+from django.conf import settings
+from django.db import models, transaction
+
+from .. import workflow as wf
+from .core import AuditedModel, ImmutableError, add_months
+
+
+def _next_ref(model, prefix, width=3, **filters):
+    n = model.objects.select_for_update().filter(**filters).count()
+    return f"{prefix}-{n + 1:0{width}d}"
+
+
+class QualityObjective(AuditedModel):
+    """A measurable quality objective, consistent with the quality policy (ISO 13485 5.4.1)."""
+    STATUSES = [("active", "Active"), ("met", "Met"), ("not_met", "Not met"),
+                ("retired", "Retired")]
+    AUDITED = ["title", "device_id", "policy_link", "measure", "target", "owner_id",
+               "review_period_months", "next_review", "latest_result", "status"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    title = models.CharField(max_length=200)
+    device = models.ForeignKey(
+        "Device", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="quality_objectives",
+        help_text="Leave blank for an objective of the whole QMS.")
+    policy_link = models.TextField(
+        "Quality policy commitment", blank=True,
+        help_text="The commitment in the quality policy this objective puts into practice.")
+    measure = models.TextField(help_text="How it is measured: the data, its source and method.")
+    target = models.CharField(max_length=200,
+                              help_text="The measurable target, e.g. 'CAPAs closed within 90 days: "
+                                        "90%'.")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.PROTECT, related_name="quality_objectives")
+    review_period_months = models.PositiveSmallIntegerField(
+        default=12, help_text="How often progress is reviewed, normally at management review.")
+    next_review = models.DateField(null=True, blank=True, editable=False)
+    latest_result = models.TextField(blank=True, editable=False)
+    status = models.CharField(max_length=10, choices=STATUSES, default="active", editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ref"]
+
+    def __str__(self):
+        return f"{self.ref} {self.title}"
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    @property
+    def review_overdue(self):
+        return self.status != "retired" and bool(self.next_review and self.next_review < date.today())
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        if old.status == "retired":
+            raise ImmutableError(f"{self.ref} is retired and locked.")
+        for f in ("status", "latest_result", "next_review"):
+            if getattr(old, f) != getattr(self, f):
+                raise ImmutableError("Results are recorded only by a signed review.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(QualityObjective, "QO")
+                if self.next_review is None:
+                    self.next_review = add_months(date.today(), self.review_period_months)
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
+
+
+class AuditProgrammeItem(AuditedModel):
+    """One line of the internal audit programme for a device (ISO 13485 8.2.4).
+
+    ``services.generate_planned_audits`` raises an Internal Audit record when the next audit
+    falls within ``QMS_AUDIT_HORIZON_DAYS``, and moves ``next_due`` on by the interval.
+    """
+    AUDITED = ["device_id", "area", "scope", "interval_months", "next_due", "active"]
+
+    device = models.ForeignKey("Device", on_delete=models.PROTECT,
+                               related_name="audit_programme")
+    area = models.CharField("Process or area", max_length=200,
+                            help_text="The process audited, e.g. 'Design and development'.")
+    scope = models.TextField(
+        help_text="Clauses, procedures and records in scope, e.g. 'ISO 13485 7.3; SOP-002'.")
+    interval_months = models.PositiveSmallIntegerField(
+        default=12, help_text="Months between audits, based on the importance of the process "
+                              "and the results of earlier audits.")
+    next_due = models.DateField("Next audit due")
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["device__code", "next_due", "area"]
+
+    def __str__(self):
+        return f"{self.device.code}: {self.area}"
+
+    @property
+    def audit_ref(self):
+        return f"AP-{self.pk}"
+
+    @property
+    def overdue(self):
+        return self.active and self.next_due < date.today()
+
+
+class CompetenceRecord(AuditedModel):
+    """Evidence that a person is competent for a role (ISO 13485 6.2).
+
+    QA assesses it with a signature; nobody assesses their own competence.
+    """
+    STATUSES = [("pending", "Awaiting assessment"), ("competent", "Competent"),
+                ("not_competent", "Not yet competent")]
+    AUDITED = ["user_id", "role", "device_id", "education", "qualifications", "experience",
+               "evidence", "next_review", "status", "assessment"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="competence")
+    role = models.CharField(max_length=40, choices=[(r, r) for r in wf.ROLES],
+                            help_text="The QMS role this competence is for.")
+    device = models.ForeignKey(
+        "Device", null=True, blank=True, on_delete=models.PROTECT, related_name="competence",
+        help_text="Leave blank if the role is held on every device or organisation-wide.")
+    education = models.TextField(blank=True, help_text="Degrees and professional registration, "
+                                                       "e.g. GMC or HCPC for a Clinical Safety Officer.")
+    qualifications = models.TextField("Training and qualifications", blank=True,
+                                      help_text="Courses and certificates relevant to the role.")
+    experience = models.TextField(blank=True, help_text="Relevant work experience.")
+    evidence = models.CharField(max_length=300, blank=True,
+                                help_text="Where the evidence is kept: CV, certificates, link.")
+    next_review = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=15, choices=STATUSES, default="pending", editable=False)
+    assessment = models.TextField(blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["user__username", "role"]
+
+    def __str__(self):
+        return f"{self.ref} {self.user.get_username()} – {self.role}"
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    @property
+    def review_overdue(self):
+        return bool(self.next_review and self.next_review < date.today())
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        for f in ("status", "assessment"):
+            if getattr(old, f) != getattr(self, f):
+                raise ImmutableError("Competence is changed only by a signed assessment.")
+        if old.status != "pending":
+            raise ImmutableError(f"{self.ref} has been assessed; record a new review instead.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(CompetenceRecord, "COMP")
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
+
+
+class RetentionDecision(AuditedModel):
+    """What was decided when a record's or obsolete document's retention period ended.
+
+    SAMD_QMS never deletes anything: "disposal approved" authorises removing copies held outside
+    the QMS and records that the item may be archived; "retain" sets a new date to look again.
+    """
+    DECISIONS = [("retain", "Retain for longer"), ("dispose", "Disposal approved")]
+    AUDITED = ["object_type", "object_ref", "retention_end", "decision", "retain_until",
+               "rationale"]
+
+    object_type = models.CharField(max_length=40)
+    object_ref = models.CharField(max_length=60)
+    retention_end = models.DateField()
+    decision = models.CharField(max_length=10, choices=DECISIONS)
+    retain_until = models.DateField(null=True, blank=True,
+                                    help_text="For 'Retain for longer': the date to decide again.")
+    rationale = models.TextField(help_text="Why: legal hold, open investigation, device still "
+                                           "on the market, or no further need.")
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                   related_name="retention_decisions", editable=False)
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-decided_at"]
+
+    def __str__(self):
+        return f"RET-{self.pk} {self.object_ref}"
+
+    @property
+    def audit_ref(self):
+        return f"RET-{self.pk}" if self.pk else f"RET {self.object_ref}"
+
+    def check_editable(self, old, via_workflow):
+        if old is not None:
+            raise ImmutableError("Retention decisions are signed and cannot be changed.")
+
+
+class ConformityRequirement(AuditedModel):
+    """One Essential Requirement (UK MDR 2002, MDD Annex I) or General Safety and Performance
+    Requirement (EU MDR Annex I) for a device, with how it is met and the evidence.
+
+    Rows are seeded from ``qms.conformity`` and edited by the team. The checklist goes into
+    section 4 of the technical file.
+    """
+    FRAMEWORKS = [("uk_mdr", "UK MDR 2002 Essential Requirements"),
+                  ("eu_mdr", "EU MDR General Safety and Performance Requirements")]
+    APPLIES = [("yes", "Applies"), ("no", "Not applicable")]
+    AUDITED = ["device_id", "framework", "number", "requirement", "applies", "justification",
+               "method", "evidence"]
+
+    device = models.ForeignKey("Device", on_delete=models.PROTECT,
+                               related_name="conformity_requirements")
+    framework = models.CharField(max_length=10, choices=FRAMEWORKS)
+    number = models.CharField(max_length=20, help_text="Requirement number, e.g. 12.1a or 17.2.")
+    requirement = models.TextField(help_text="What the requirement asks, in summary.")
+    applies = models.CharField(max_length=3, choices=APPLIES, blank=True)
+    justification = models.TextField(
+        blank=True, help_text="Why it does not apply. Required for 'Not applicable'.")
+    method = models.TextField(
+        "Method of compliance", blank=True,
+        help_text="Designated or harmonised standard, common specification or own method.")
+    evidence = models.TextField(
+        blank=True, help_text="Controlled evidence: document numbers and sections, test reports.")
+    position = models.PositiveSmallIntegerField(default=0, editable=False)
+
+    class Meta:
+        ordering = ["device__code", "framework", "position", "number"]
+        unique_together = [("device", "framework", "number")]
+        verbose_name = "conformity requirement"
+
+    def __str__(self):
+        return f"{self.device.code} {self.framework.upper()} {self.number}"
+
+    @property
+    def audit_ref(self):
+        return f"{self.device.code}/{self.framework.upper()}-{self.number}"
+
+    @property
+    def gap(self):
+        """What is still missing, or '' when the row is complete."""
+        if self.applies == "":
+            return "Decide whether it applies."
+        if self.applies == "no" and not self.justification.strip():
+            return "Justify why it does not apply."
+        if self.applies == "yes" and not (self.method.strip() and self.evidence.strip()):
+            return "Give the method of compliance and the evidence."
+        return ""

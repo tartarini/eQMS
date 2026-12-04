@@ -95,6 +95,7 @@ def gather(device: Device) -> dict:
             .select_related("document").order_by("document__number")),
         "hazards": hazards,
         "soup": list(device.soup_items.filter(active=True).select_related("supplier")),
+        "conformity": list(device.conformity_requirements.all()),
         "releases": release_rows,
         "open_anomalies": list(open_records.filter(record_type=wf.PROBLEM_REPORT)
                                .order_by("ref")),
@@ -148,7 +149,10 @@ def completeness_checks(device: Device, data: dict = None) -> list:
         if not getattr(device, field).strip():
             add("warning", "1", f"{label} is not recorded.")
 
+    conformity_rows = data.get("conformity", [])
     for code, what in EXPECTED_SECTIONS:
+        if code == "gspr" and conformity_rows:
+            continue  # the checklist is kept in the QMS; see the checks below
         if not data["sections"].get(code):
             add("warning", code, f"No effective document in '{SECTION_LABELS[code]}' "
                                  f"(expected: {what}).")
@@ -179,8 +183,27 @@ def completeness_checks(device: Device, data: dict = None) -> list:
         if unverified:
             add("warning", "5", f"{h.ref}: {len(unverified)} risk control(s) not verified.")
 
+    from .conformity import frameworks_for
+    from .models import ConformityRequirement
+    labels = dict(ConformityRequirement.FRAMEWORKS)
+    present = {r.framework for r in conformity_rows}
+    for framework in frameworks_for(device):
+        if framework not in present:
+            add("warning", "4", f"No {labels[framework]} checklist: add it from the device's "
+                                f"conformity checklist page.")
+    gaps = [r for r in conformity_rows if r.gap]
+    if gaps:
+        level = "error" if device.regulatory_status == "on_market" else "warning"
+        add(level, "4", f"{len(gaps)} conformity requirement(s) incomplete: "
+                        + ", ".join(f"{r.framework.upper()} {r.number}" for r in gaps[:8])
+                        + ("…" if len(gaps) > 8 else ""))
+
     if not data["soup"]:
         add("warning", "3", "No SOUP items are linked to this device.")
+    unverified_soup = [s for s in data["soup"] if not s.verified_on]
+    if unverified_soup:
+        add("warning", "3", f"{len(unverified_soup)} SOUP item(s) with no record of verifying "
+                            "the version in use: " + ", ".join(str(s) for s in unverified_soup[:5]))
     stale = [s for s in data["soup"] if s.review_overdue]
     if stale:
         add("warning", "3", f"{len(stale)} SOUP item(s) overdue for anomaly review: "
@@ -319,7 +342,18 @@ def build_outline(device: Device, data: dict, checks: list, meta: dict) -> list:
     h2("Standards applied")
     standards = [s.strip() for s in device.standards_applied.splitlines() if s.strip()]
     table(["Standard"], [[s] for s in standards], empty="No standards recorded.")
-    h2("GSPR checklist and evidence")
+    from .models import ConformityRequirement
+    for code, label in ConformityRequirement.FRAMEWORKS:
+        rows = [r for r in data.get("conformity", []) if r.framework == code]
+        if not rows:
+            continue
+        h2(label)
+        table(["No.", "Requirement", "Applies", "Method of compliance / justification",
+               "Evidence"],
+              [[r.number, r.requirement, r.get_applies_display() or "Undecided",
+                r.justification if r.applies == "no" else r.method, r.evidence]
+               for r in rows])
+    h2("Checklist documents and evidence")
     docs("gspr")
 
     # 5
@@ -595,9 +629,15 @@ def generate_technical_file(device: Device, user) -> TechnicalFileBuild:
               c.verification_evidence] for h in data["hazards"] for c in h.controls.all()])
         files["registers/soup_list.csv"] = _csv(
             ["name", "version", "supplier", "software_item", "safety_class", "licence",
-             "last_anomaly_review", "known_anomalies"],
+             "last_anomaly_review", "known_anomalies", "verified_on", "verification"],
             [[s.name, s.version, s.supplier, s.software_item, s.safety_class, s.licence,
-              s.last_anomaly_review, s.known_anomalies] for s in data["soup"]])
+              s.last_anomaly_review, s.known_anomalies, s.verified_on, s.verification]
+             for s in data["soup"]])
+        files["registers/conformity_checklist.csv"] = _csv(
+            ["framework", "number", "requirement", "applies", "justification", "method",
+             "evidence"],
+            [[r.framework, r.number, r.requirement, r.applies, r.justification, r.method,
+              r.evidence] for r in data["conformity"]])
         files["registers/quality_records.csv"] = _csv(
             ["ref", "type", "title", "status", "severity", "patient_safety_impact",
              "software_version", "fix_version", "created_at", "closed_at"],
