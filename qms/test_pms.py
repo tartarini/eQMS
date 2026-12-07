@@ -1,20 +1,24 @@
 """Post-market surveillance (the pms app): registration, two-factor sign-in, reports and links
 to external issues. Lives in the qms package so the operational qualification runs it."""
+import tempfile
 import time
 from datetime import date
+from datetime import time as clock_time
 from unittest import mock
 
 from allauth.mfa.models import Authenticator
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import Client, TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from pms import activation
 from pms.links import parse_issue_url
-from pms.models import ExternalIssue, PmsProfile, Report
+from pms.models import ExternalIssue, PmsProfile, Report, ReportAttachment
 
 from .models import Device, DeviceMembership
+from .models.core import ImmutableError
 
 PW = "correct-horse-battery-9"
 
@@ -171,8 +175,8 @@ class ReportTests(TestCase):
         self.client.post(reverse("pms:report_new", args=["vigilance"]), report_payload(self.device))
         self.assertFalse(Report.objects.exists())
         self.client.post(reverse("pms:report_new", args=["vigilance"]),
-                         report_payload(self.device, occurred_on="2026-11-01",
-                                        aware_on="2026-11-02", harm="serious"))
+                         incident_payload(self.device, occurred_on="2026-11-01",
+                                          aware_on="2026-11-02", harm="serious"))
         report = Report.objects.get()
         self.assertEqual(report.aware_on, date(2026, 11, 2))
         deadlines = dict(report.reporting_deadlines())
@@ -217,3 +221,125 @@ class ReportTests(TestCase):
         self.client.post(reverse("pms:triage_update", args=[report.number]), {"status": "closed"})
         report.refresh_from_db()
         self.assertEqual(report.status, "new")
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+
+def incident_payload(device, **extra):
+    data = report_payload(device, occurred_on="2026-11-01", aware_on="2026-11-02", harm="minor",
+                          occurred_time="10:30", problem_type="error", severity="high",
+                          role_in_device="user_patient")
+    data.update(extra)
+    return data
+
+
+class IncidentDetailTests(TestCase):
+    def setUp(self):
+        self.enterContext(override_settings(MEDIA_ROOT=tempfile.mkdtemp()))
+        self.device = Device.objects.create(name="SkinCheck", code="SKN")
+        self.clara = end_user()
+        with_authenticator(self.clara)
+        self.omar = end_user("omar", "carer")
+        with_authenticator(self.omar)
+        self.qa = end_user("qa_person")
+        with_authenticator(self.qa)
+        DeviceMembership.objects.create(device=self.device, user=self.qa, roles="QA")
+
+    def test_incident_records_the_time_device_in_use_and_problem(self):
+        sign_in(self.client, self.clara)
+        self.client.post(reverse("pms:report_new", args=["vigilance"]), incident_payload(
+            self.device, operating_system="Windows 11", browser="Chrome 140", network="hospital",
+            device_features="Tablet, dark mode, barcode reader connected"))
+        report = Report.objects.get()
+        self.assertEqual(report.occurred_time, clock_time(10, 30))
+        self.assertEqual(report.operating_system, "Windows 11")
+        self.assertEqual(report.browser, "Chrome 140")
+        self.assertEqual(report.network, "hospital")
+        self.assertEqual(report.problem_type, "error")
+        self.assertEqual(report.severity, "high")
+        self.assertEqual(report.role_in_device, "user_patient")
+
+    def test_incident_needs_time_problem_type_severity_and_role(self):
+        sign_in(self.client, self.clara)
+        for missing in ("occurred_time", "problem_type", "severity", "role_in_device"):
+            self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                             incident_payload(self.device, **{missing: ""}))
+        self.assertFalse(Report.objects.exists())
+
+    def test_sharing_a_contact_needs_the_manufacturer_contact_permission(self):
+        sign_in(self.client, self.clara)
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, contact_tech_support="on"))
+        self.assertFalse(Report.objects.exists())
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, contact_tech_support="on", contact_ok="on"))
+        self.assertTrue(Report.objects.get().contact_tech_support)
+
+    def test_only_people_on_the_device_team_can_be_authorised_to_contact(self):
+        sign_in(self.client, self.clara)
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, contact_ok="on", authorised_staff=[self.omar.pk]))
+        self.assertFalse(Report.objects.exists())
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, contact_ok="on", authorised_staff=[self.qa.pk]))
+        report = Report.objects.get()
+        self.assertEqual(list(report.authorised_staff.all()), [self.qa])
+        self.assertEqual(report.authorised_staff_names, "qa_person")
+
+    def test_feedback_keeps_the_short_form(self):
+        sign_in(self.client, self.clara)
+        self.client.post(reverse("pms:report_new", args=["feedback"]),
+                         report_payload(self.device, problem_type="error", operating_system="Windows 11"))
+        report = Report.objects.get()
+        self.assertEqual((report.problem_type, report.operating_system), ("", ""))
+
+    def test_screenshots_are_kept_with_a_checksum(self):
+        sign_in(self.client, self.clara)
+        shot = SimpleUploadedFile("screen.png", PNG, content_type="image/png")
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, screenshots=[shot]))
+        attachment = ReportAttachment.objects.get()
+        self.assertEqual((attachment.original_name, attachment.size), ("screen.png", len(PNG)))
+        self.assertRegex(attachment.sha256, r"^[0-9a-f]{64}$")
+
+    def test_a_file_that_is_not_a_picture_is_refused(self):
+        sign_in(self.client, self.clara)
+        fake = SimpleUploadedFile("notes.png", b"not really a picture", content_type="image/png")
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, screenshots=[fake]))
+        self.assertFalse(Report.objects.exists())
+        self.assertFalse(ReportAttachment.objects.exists())
+
+    def test_more_than_five_screenshots_are_refused(self):
+        sign_in(self.client, self.clara)
+        shots = [SimpleUploadedFile(f"s{i}.png", PNG, content_type="image/png") for i in range(6)]
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, screenshots=shots))
+        self.assertFalse(Report.objects.exists())
+
+    def test_screenshots_are_shown_to_the_reporter_and_qms_staff_only(self):
+        sign_in(self.client, self.clara)
+        shot = SimpleUploadedFile("screen.png", PNG, content_type="image/png")
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, screenshots=[shot]))
+        report = Report.objects.get()
+        attachment = ReportAttachment.objects.get()
+        url = reverse("pms:report_screenshot", args=[report.number, attachment.pk])
+        self.assertEqual(b"".join(self.client.get(url).streaming_content), PNG)
+        carer = Client()
+        sign_in(carer, self.omar)
+        self.assertEqual(carer.get(url).status_code, 404)
+        qa = Client()
+        sign_in(qa, self.qa)
+        self.assertEqual(b"".join(qa.get(url).streaming_content), PNG)
+
+    def test_a_sent_screenshot_cannot_be_changed(self):
+        sign_in(self.client, self.clara)
+        shot = SimpleUploadedFile("screen.png", PNG, content_type="image/png")
+        self.client.post(reverse("pms:report_new", args=["vigilance"]),
+                         incident_payload(self.device, screenshots=[shot]))
+        attachment = ReportAttachment.objects.get()
+        attachment.original_name = "edited.png"
+        with self.assertRaises(ImmutableError):
+            attachment.save()

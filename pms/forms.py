@@ -1,3 +1,5 @@
+import os
+
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -57,8 +59,58 @@ class RegistrationForm(forms.Form):
         return data
 
 
+SCREENSHOT_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+SCREENSHOT_MAX_MB = 10
+SCREENSHOT_MAX_COUNT = 5
+SCREENSHOT_SIGNATURES = {  # the first bytes of each image type, checked against the extension
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+    ".gif": (b"GIF87a", b"GIF89a"),
+}
+
+
+def validate_screenshot(f):
+    ext = os.path.splitext(f.name)[1].lower()
+    if ext not in SCREENSHOT_EXTENSIONS:
+        raise ValidationError(
+            f"{f.name}: use a picture file ("
+            + ", ".join(e.lstrip(".") for e in SCREENSHOT_EXTENSIONS) + ").")
+    if f.size > SCREENSHOT_MAX_MB * 1024 * 1024:
+        raise ValidationError(f"{f.name}: pictures must be under {SCREENSHOT_MAX_MB} MB.")
+    head = f.read(12)
+    f.seek(0)
+    if ext == ".webp":
+        valid = head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    else:
+        valid = any(head.startswith(sig) for sig in SCREENSHOT_SIGNATURES[ext])
+    if not valid:
+        raise ValidationError(f"{f.name} is not a valid picture of that type.")
+    return f
+
+
+class MultipleFileInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class MultipleScreenshotField(forms.FileField):
+    """Several picture files at once, each checked by validate_screenshot."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(
+            attrs={"accept": "image/png,image/jpeg,image/gif,image/webp"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        items = data if isinstance(data, (list, tuple)) else ([data] if data else [])
+        if len(items) > SCREENSHOT_MAX_COUNT:
+            raise ValidationError(f"Send at most {SCREENSHOT_MAX_COUNT} pictures.")
+        return [validate_screenshot(super(MultipleScreenshotField, self).clean(f))
+                for f in items]
+
+
 class ReportForm(forms.ModelForm):
-    """One form for all three kinds. The kind decides which fields are required."""
+    """Feedback: the short form. One form for all three kinds; the kind decides which fields are
+    required."""
 
     class Meta:
         model = Report
@@ -95,6 +147,52 @@ class ReportForm(forms.ModelForm):
         data = super().clean()
         if self.kind == "feedback":
             data["harm"] = "none"
+        return data
+
+
+class DetailedReportForm(ReportForm):
+    """Complaints and suspected incidents: when and where it happened, the device in use, the
+    problem, its severity, screenshots, and who may contact the reporter."""
+    screenshots = MultipleScreenshotField(
+        required=False, label="Screenshots of the problem",
+        help_text=f"Up to {SCREENSHOT_MAX_COUNT} pictures, each under {SCREENSHOT_MAX_MB} MB: "
+                  + ", ".join(e.lstrip(".") for e in SCREENSHOT_EXTENSIONS) + ".")
+
+    class Meta(ReportForm.Meta):
+        fields = ReportForm.Meta.fields + [
+            "occurred_time", "operating_system", "browser", "device_features", "network",
+            "problem_type", "severity", "role_in_device", "contact_tech_support",
+            "contact_device_contact", "authorised_staff"]
+        labels = {**ReportForm.Meta.labels, "occurred_time": "Time it happened",
+                  "problem_type": "Type of problem", "severity": "Severity"}
+        widgets = {**ReportForm.Meta.widgets,
+                   "occurred_time": forms.TimeInput(attrs={"type": "time"}),
+                   "device_features": forms.Textarea(attrs={"rows": 2}),
+                   "authorised_staff": forms.CheckboxSelectMultiple}
+        help_texts = ReportForm.Meta.help_texts
+
+    def __init__(self, *args, kind, **kwargs):
+        super().__init__(*args, kind=kind, **kwargs)
+        staff = self.fields["authorised_staff"]
+        staff.required = False
+        staff.queryset = User.objects.none()
+        device_id = self.data.get(self.add_prefix("device")) if self.is_bound else None
+        if device_id and str(device_id).isdigit():
+            staff.queryset = (User.objects
+                              .filter(device_memberships__device_id=device_id,
+                                      device_memberships__active=True)
+                              .distinct().order_by("first_name", "last_name", "username"))
+        staff.label_from_instance = lambda u: u.get_full_name() or u.username
+        if kind == "vigilance":
+            for name in ("occurred_time", "problem_type", "severity", "role_in_device"):
+                self.fields[name].required = True
+
+    def clean(self):
+        data = super().clean()
+        chosen = (data.get("contact_tech_support") or data.get("contact_device_contact")
+                  or data.get("authorised_staff"))
+        if chosen and not data.get("contact_ok"):
+            self.add_error("contact_ok", "Tick this to allow the contact you have chosen.")
         return data
 
 

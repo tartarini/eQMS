@@ -12,9 +12,26 @@
     {% if report.software_version %}<dt>Software version</dt><dd>{{ report.software_version }}</dd>{% endif %}
     {% if report.environment %}<dt>Where and how</dt><dd>{{ report.environment }}</dd>{% endif %}
     {% if report.harm %}<dt>Harm</dt><dd>{{ report.get_harm_display }}</dd>{% endif %}
+    {% if report.role_in_device %}<dt>Role in using the device</dt><dd>{{ report.get_role_in_device_display }}</dd>{% endif %}
+    {% if report.occurred_time %}<dt>Time it happened</dt><dd>{{ report.occurred_time|time:"H:i" }}</dd>{% endif %}
+    {% if report.problem_type %}<dt>Type of problem</dt><dd>{{ report.get_problem_type_display }}</dd>{% endif %}
+    {% if report.severity %}<dt>Severity</dt><dd>{{ report.get_severity_display }}</dd>{% endif %}
+    {% if report.operating_system %}<dt>Operating system</dt><dd>{{ report.operating_system }}</dd>{% endif %}
+    {% if report.browser %}<dt>Browser</dt><dd>{{ report.browser }}</dd>{% endif %}
+    {% if report.network %}<dt>Network used</dt><dd>{{ report.get_network_display }}</dd>{% endif %}
+    {% if report.device_features %}<dt>Other features of the device in use</dt><dd style="white-space:pre-wrap">{{ report.device_features }}</dd>{% endif %}
     <dt>Description</dt><dd style="white-space:pre-wrap">{{ report.description }}</dd>
     {% if report.steps %}<dt>Steps</dt><dd style="white-space:pre-wrap">{{ report.steps }}</dd>{% endif %}
+    {% if report.screenshots.all %}
+    <dt>Screenshots</dt>
+    <dd>{% for shot in report.screenshots.all %}<a href="{% url 'pms:report_screenshot' report.number shot.pk %}">{{ shot.original_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+    {% endif %}
     <dt>Contact allowed</dt><dd>{{ report.contact_ok|yesno:"Yes,No" }}</dd>
+    {% if report.contact_ok %}
+    <dt>Technical support may contact</dt><dd>{{ report.contact_tech_support|yesno:"Yes,No" }}</dd>
+    <dt>Device reference contact may contact</dt><dd>{{ report.contact_device_contact|yesno:"Yes,No" }}</dd>
+    <dt>Device staff allowed to contact</dt><dd>{{ report.authorised_staff_names|default:"None" }}</dd>
+    {% endif %}
   </dl>
   {% if staff and report.reporting_deadlines %}
   <h3>Reporting clock (from the date we became aware)</h3>
