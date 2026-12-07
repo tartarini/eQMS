@@ -29,7 +29,9 @@ The textarea and checkbox keep their ids, which recovery_codes.js relies on.
         <section style="margin-top:20px">
             <h2 style="font-size:1.1em">{% translate "Keep a copy" %}</h2>
             <p>{% translate "Save the unused codes above to a text file. Your codes do not change." %}</p>
-            <a class="btn" href="{{ download_url }}">{% translate "Download unused codes" %}</a>
+            <form method="get" action="{{ download_url }}">
+                <button type="submit" class="btn">{% translate "Download unused codes" %}</button>
+            </form>
         </section>
     {% endif %}
     {% if can_generate_codes %}
@@ -37,7 +39,9 @@ The textarea and checkbox keep their ids, which recovery_codes.js relies on.
         <section style="margin-top:28px;padding-top:16px;border-top:1px solid #ddd">
             <h2 style="font-size:1.1em">{% translate "Replace all codes" %}</h2>
             <p>{% translate "This creates a new set of codes and cancels every code you have now. Use it only if you have lost your codes. Download the new set straight away." %}</p>
-            <a class="btn" href="{{ generate_url }}" style="background:#a4262c">{% translate "Replace all codes…" %}</a>
+            <form method="get" action="{{ generate_url }}">
+                <button type="submit" class="btn" style="background:#a4262c">{% translate "Replace all codes…" %}</button>
+            </form>
         </section>
     {% endif %}
     {% if MFA_RECOVERY_CODES_SHOW_ONCE and can_view_codes %}

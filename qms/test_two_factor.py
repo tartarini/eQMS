@@ -55,3 +55,27 @@ class QmsTwoFactorOffTests(TestCase):
         sign_in(self.client, user, second_factor=False)
         response = self.client.get(reverse("qms:dashboard"))
         self.assertFalse(getattr(response, "url", "").startswith(reverse("mfa_activate_totp")))
+
+
+class RecoveryCodesPageTests(TestCase):
+    """The recovery codes page: download and replace are buttons (forms), not links."""
+
+    def test_download_and_replace_are_buttons(self):
+        from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
+        user = end_user("qa_codes")
+        with_authenticator(user)
+        RecoveryCodes.activate(user)
+        sign_in(self.client, user)
+        session = self.client.session   # viewing codes needs a recent re-authentication
+        session["account_authentication_methods"][-1]["reauthenticated"] = True
+        session.save()
+        response = self.client.get(reverse("mfa_view_recovery_codes"))
+        self.assertEqual(response.status_code, 200, getattr(response, "url", ""))
+        download = reverse("mfa_download_recovery_codes")
+        generate = reverse("mfa_generate_recovery_codes")
+        self.assertContains(response, f'<form method="get" action="{download}">')
+        self.assertContains(response,
+                            '<button type="submit" class="btn">Download unused codes</button>')
+        self.assertContains(response, f'<form method="get" action="{generate}">')
+        self.assertContains(response, "Replace all codes")
+        self.assertNotContains(response, '<a class="btn"')

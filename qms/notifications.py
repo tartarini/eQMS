@@ -15,13 +15,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import workflow as wf
+from .links import app_url
 from .models import Notification
 
 log = logging.getLogger(__name__)
 
 
 def _url(path: str) -> str:
-    return settings.QMS_BASE_URL.rstrip("/") + path
+    return app_url(path)
 
 
 def users_in_roles(roles, device=None):

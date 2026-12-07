@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from . import notifications
 from . import workflow as wf
+from .links import app_url
 from .models import Device, DeviceMembership, Invitation
 from .roles import can_manage_team, managed_devices, may_change_device_admin
 from .services import TransitionError, require
@@ -42,7 +43,7 @@ def _new_token() -> tuple:
 
 
 def accept_url(token: str) -> str:
-    return settings.QMS_BASE_URL.rstrip("/") + reverse("qms:invitation_accept", args=[token])
+    return app_url(reverse("qms:invitation_accept", args=[token]))
 
 
 def find(token: str):
