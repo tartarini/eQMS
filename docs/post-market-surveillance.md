@@ -27,11 +27,32 @@ who use it: QMS staff, clinicians, patients and carers. Each report gets a refer
 | --- | --- | --- |
 | Feedback | Opinions and suggestions | Device |
 | Complaint | Dissatisfaction with the device, its labelling or service | Device, what happened to the patient (harm) |
-| Suspected incident or malfunction | Something that may be a vigilance matter | Device, date it happened, date the manufacturer became aware, harm |
+| Suspected incident or malfunction | Something that may be a vigilance matter | Device, date and time it happened, date the manufacturer became aware, harm, type of problem, severity, role in using the device |
 
 For a suspected incident, the reporting clock runs from the date of awareness. The report shows the
 latest dates for each period in `QMS_VIGILANCE_DEADLINES` (2, 10 and 15 days). Verify these periods
 against current guidance before relying on them (see the research note).
+
+### Details the reporter gives
+
+Complaints and suspected incidents also take these (optional unless marked required above):
+
+- **When:** the date and time it happened.
+- **Device in use:** operating system, browser, the other features of the device in use (model,
+  settings, the screen or feature, connected accessories), and the network used, if it may matter.
+- **The problem:** the type (stopped, wrong output, error, slow, hard to use, labelling, data lost,
+  security, other), its severity (low, medium, high, critical), a description and the steps taken.
+- **Screenshots:** up to five pictures (PNG, JPEG, GIF or WebP), each under 10 MB. Each is checked
+  to be a picture of its type and kept with a SHA-256 checksum. Only the reporter and QMS staff can
+  open them.
+- **Their role in using the device:** user or patient, carer, clinical staff, support team, or
+  quality assurance staff. Clinicians, patients and carers are offered their usual role.
+- **Who may contact them:** technical support, the device's reference contact person, and/or named
+  device staff. Naming someone is possible only for people on that device's team, and needs the
+  manufacturer-contact permission to be ticked. Staff are listed by name when the report is sent,
+  and that list is kept with the report.
+
+Feedback keeps the short form.
 
 Reporters see only their own reports. QMS staff see all reports and set the status
 (new, triaged, under investigation, closed).
@@ -41,6 +62,10 @@ Reporters see only their own reports. QMS staff see all reports and set the stat
 A reporter can link a report to an issue already raised in a bug tracker, by pasting its address
 (`https://` only). GitHub, GitLab, Bitbucket and Jira links get a readable reference, such as
 `acme/app#12`. Other https links are kept as given. The app does not call the tracker's API.
+
+Linking reports to a device's GitHub repository through a GitHub App (open, select, change and
+unlink, with visibility limited to people on the device) is designed in
+[pms-github-issue-links.md](pms-github-issue-links.md). It is not built yet.
 
 ## Where the design comes from
 
@@ -52,6 +77,6 @@ competitor comparison, the regulatory matrix, and the field lists the forms are 
 - Reportability decision (approver and rationale) before a complaint can close (ISO 13485 8.2.2).
 - Verify the EU Art. 87 and UK vigilance periods against primary sources, and the SaMD
   classification of each release (not yet researched).
-- Attachments (screenshots, logs) on reports.
+- Attachments other than screenshots (for example logs) on reports.
 - Link a report to a QMS complaint record.
 - A phone-width and browser check of the surveillance pages.
