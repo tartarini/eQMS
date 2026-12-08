@@ -146,12 +146,16 @@ class Report(AuditedModel):
         max_length=20, choices=NETWORKS, blank=True, verbose_name="Network used",
         help_text="Only if the network may matter to the problem.")
     problem_type = models.CharField(
-        max_length=20, choices=PROBLEM_TYPES, blank=True, verbose_name="Type of problem")
+        max_length=20, choices=PROBLEM_TYPES, blank=True, verbose_name="Type of problem",
+        help_text="The closest kind of problem. Choose Something else if none fits.")
     severity = models.CharField(
         max_length=20, choices=SEVERITIES, blank=True, verbose_name="Severity",
         help_text="How serious the problem is for the person using the device.")
     role_in_device = models.CharField(
-        max_length=20, choices=ROLES_IN_DEVICE, blank=True, verbose_name="My role in using the device")
+        max_length=20, choices=ROLES_IN_DEVICE, blank=True,
+        verbose_name="My role in using the device",
+        help_text="Your part in using the device. It is suggested from your account type; "
+                  "change it if it is not right.")
 
     # Who may contact the reporter about the report.
     contact_tech_support = models.BooleanField(
