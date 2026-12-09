@@ -4,16 +4,18 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
-from django.http import Http404
+from django.db import transaction
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from qms import roles
 
 from . import activation
-from .forms import ExternalIssueForm, RegistrationForm, ReportForm, TriageForm
+from .forms import (DetailedReportForm, ExternalIssueForm, RegistrationForm, ReportForm,
+                    TriageForm)
 from .links import PROVIDER_LABELS, parse_issue_url
-from .models import ExternalIssue, PmsProfile, Report
+from .models import ExternalIssue, PmsProfile, Report, ReportAttachment
 
 KIND_TITLES = {
     "feedback": "Give feedback",
@@ -86,18 +88,33 @@ def report_list(request):
         "reports": reports, "kinds": KIND_TITLES, "is_staff": is_qms_staff(request.user)})
 
 
+PROFILE_ROLE_IN_DEVICE = {"clinician": "clinical", "patient": "user_patient", "carer": "carer"}
+
+
 @login_required
 def report_new(request, kind):
     if kind not in KIND_TITLES:
         raise Http404
-    form = ReportForm(request.POST or None, kind=kind)
+    profile = PmsProfile.objects.filter(user=request.user).first()
+    initial = {}
+    if profile and profile.user_type in PROFILE_ROLE_IN_DEVICE:
+        initial["role_in_device"] = PROFILE_ROLE_IN_DEVICE[profile.user_type]
+    form_class = ReportForm if kind == "feedback" else DetailedReportForm
+    form = form_class(request.POST or None, request.FILES or None, kind=kind, initial=initial)
     if request.method == "POST" and form.is_valid():
         report = form.save(commit=False)
         report.kind = kind
         report.reporter = request.user
-        profile = PmsProfile.objects.filter(user=request.user).first()
         report.reporter_type = profile.user_type if profile else "qms_staff"
-        report.save()
+        staff = list(form.cleaned_data.get("authorised_staff") or [])
+        report.authorised_staff_names = ", ".join(u.get_full_name() or u.username for u in staff)
+        with transaction.atomic():
+            report.save()
+            form.save_m2m()
+            for picture in form.cleaned_data.get("screenshots") or []:
+                ReportAttachment.objects.create(report=report, file=picture,
+                                                original_name=picture.name,
+                                                uploaded_by=request.user)
         messages.success(request, f"Thank you. Your reference is {report.number}.")
         return redirect("pms:report_detail", number=report.number)
     return render(request, "qms/form.html", {
@@ -124,6 +141,14 @@ def report_detail(request, number):
         "report": report, "staff": staff,
         "issue_form": ExternalIssueForm(), "triage_form": TriageForm(initial={"status": report.status}),
         "issues": report.external_issues.all(), "providers": PROVIDER_LABELS})
+
+
+@login_required
+def report_screenshot(request, number, pk):
+    report = _visible_report(request, number)
+    attachment = get_object_or_404(ReportAttachment, pk=pk, report=report)
+    return FileResponse(attachment.file.open("rb"), as_attachment=True,
+                        filename=attachment.original_name)
 
 
 @login_required

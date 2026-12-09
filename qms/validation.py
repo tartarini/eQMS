@@ -822,6 +822,28 @@ REQUIREMENTS = [
      ["test_standards.ExternalDocumentAndSoupTests.test_external_documents_have_their_own_numbers",
       "test_standards.ExternalDocumentAndSoupTests.test_soup_verification_needs_a_method_and_is_flagged_in_the_technical_file"],
      []),
+    ("URS-136", "Surveillance", "A suspected incident records when it happened, the operating "
+     "system, browser, other device features and network used, the type of problem, its severity "
+     "and the reporter's role in using the device. Time, type, severity and role are required.", "H",
+     ["test_pms.IncidentDetailTests.test_incident_records_the_time_device_in_use_and_problem",
+      "test_pms.IncidentDetailTests.test_incident_needs_time_problem_type_severity_and_role",
+      "test_pms.IncidentDetailTests.test_feedback_keeps_the_short_form"],
+     []),
+    ("URS-137", "Surveillance", "A reporter chooses whether technical support, the device's "
+     "reference contact person, or named device staff may contact them. Contacting them needs the "
+     "manufacturer-contact permission, and only people on the device's team can be named.", "H",
+     ["test_pms.IncidentDetailTests.test_sharing_a_contact_needs_the_manufacturer_contact_permission",
+      "test_pms.IncidentDetailTests.test_only_people_on_the_device_team_can_be_authorised_to_contact"],
+     []),
+    ("URS-138", "Surveillance", "Screenshots of a problem are checked to be pictures of an allowed "
+     "type and size, kept with a SHA-256 checksum, and never changed after they are sent. Only the "
+     "reporter and QMS staff can open them.", "M",
+     ["test_pms.IncidentDetailTests.test_screenshots_are_kept_with_a_checksum",
+      "test_pms.IncidentDetailTests.test_a_file_that_is_not_a_picture_is_refused",
+      "test_pms.IncidentDetailTests.test_more_than_five_screenshots_are_refused",
+      "test_pms.IncidentDetailTests.test_screenshots_are_shown_to_the_reporter_and_qms_staff_only",
+      "test_pms.IncidentDetailTests.test_a_sent_screenshot_cannot_be_changed"],
+     []),
 ]
 
 

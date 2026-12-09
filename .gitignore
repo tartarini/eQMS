@@ -25,3 +25,9 @@ badges/
 # local working copies (scripts/local.sh, scripts/remote.sh)
 .env.local
 backups/
+
+# local scratch: database copies, tool state
+db.sqlite3.bak
+db.sqlite3_old
+.local/
+.playwright-mcp/
