@@ -744,14 +744,14 @@ REQUIREMENTS = [
       "test_session.SessionPromptSettingsTests.test_signed_out_pages_have_no_prompt",
       "test_session.SessionPromptSettingsTests.test_login_explains_an_idle_sign_out"],
      []),
-    ("URS-126", "Access", "The roles the standards define are available on every device: "
+    ("URS-139", "Access", "The roles the standards define are available on every device: "
      "Regulatory affairs (decides complaint reportability, records reports to the MHRA, approves "
      "and issues field safety notices) and Top management (closes management reviews with a "
      "signature, reviews quality objectives).", "H",
      ["test_standards.RoleTests.test_new_roles_are_working_roles_with_groups",
       "test_standards.RoleTests.test_regulatory_affairs_decides_reportability_and_records_the_mhra_report",
       "test_standards.RoleTests.test_top_management_closes_management_review"], []),
-    ("URS-127", "Risk", "QA can accept a hazard's residual risk only after the device's Clinical "
+    ("URS-140", "Risk", "QA can accept a hazard's residual risk only after the device's Clinical "
      "Safety Officer has signed a clinical safety review of the hazard as it stands (DCB0129). Any "
      "change to the hazard or its controls voids the review, and the Clinical Safety Officer who "
      "signed it cannot also accept the risk.", "H",
@@ -762,23 +762,23 @@ REQUIREMENTS = [
       "test_standards.ClinicalSafetyReviewTests.test_review_can_be_switched_off",
       "test_standards.ClinicalSafetyReviewTests.test_hazard_page_offers_the_review_to_the_cso"],
      []),
-    ("URS-128", "Records", "A CAPA records whether it is corrective or preventive before actions "
+    ("URS-141", "Records", "A CAPA records whether it is corrective or preventive before actions "
      "are planned; a complaint not investigated needs a written reason signed independently by "
      "QA; an audit that found nonconformities, and a management review that decided actions, "
      "cannot close until linked to the CAPA or Change Request that carries them; design "
      "plans, verification and validation are design records, and verification and validation "
-     "need their results.", "H",
+     "need their results and the software version they were done on.", "H",
      ["test_standards.RecordWorkflowTests.test_capa_type_is_required_to_plan",
       "test_standards.RecordWorkflowTests.test_complaint_not_investigated_needs_a_signed_justification",
       "test_standards.RecordWorkflowTests.test_audit_nonconformities_must_go_to_a_capa",
       "test_standards.RecordWorkflowTests.test_review_actions_must_be_tracked",
-      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results"], []),
-    ("URS-129", "Records", "Field safety notices (advisory notices) are recorded with their "
+      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results_and_version"], []),
+    ("URS-142", "Records", "Field safety notices (advisory notices) are recorded with their "
      "reason, the action users must take and the recipients; approved by Regulatory affairs or QA "
      "independently of the author; issued with the date and MHRA reference; and closed by QA with "
      "evidence that recipients acted. Each step is signed.", "H",
      ["test_standards.RecordWorkflowTests.test_field_safety_notice_workflow"], []),
-    ("URS-130", "Registers", "Measurable quality objectives are kept with the policy commitment, "
+    ("URS-143", "Registers", "Measurable quality objectives are kept with the policy commitment, "
      "measure and target; QA or top management add them and record each review with a "
      "signature; results change only by a signed review and retired objectives are locked.", "M",
      ["test_standards.QualityObjectiveTests.test_qa_or_top_management_adds_and_reviews_with_signature",
@@ -786,14 +786,14 @@ REQUIREMENTS = [
       "test_standards.RegisterPageTests.test_pages_render_and_sign",
       "test_standards.RegisterPageTests.test_other_teams_cannot_see_a_devices_register_entries"],
      []),
-    ("URS-131", "Registers", "QA plans an internal audit programme per device: each process, its "
+    ("URS-144", "Registers", "QA plans an internal audit programme per device: each process, its "
      "scope and interval. The daily job raises an Internal Audit record before each audit is due, "
      "never a second one while one is open, and moves the next due date on.", "M",
      ["test_standards.AuditProgrammeTests.test_only_qa_plans_the_programme",
       "test_standards.AuditProgrammeTests.test_due_audits_are_raised_once_and_the_date_moves_on",
       "test_standards.AuditProgrammeTests.test_the_daily_job_raises_planned_audits",
       "test_standards.RegisterPageTests.test_engineer_cannot_add_to_qa_registers"], []),
-    ("URS-132", "Training", "Competence for each role (education, training, skills, experience) is "
+    ("URS-145", "Training", "Competence for each role (education, training, skills, experience) is "
      "recorded and assessed by QA with a signature, never by the person assessed; the "
      "effectiveness of completed training is evaluated and signed by QA, never by the trainee.",
      "M",
@@ -843,6 +843,20 @@ REQUIREMENTS = [
       "test_pms.IncidentDetailTests.test_more_than_five_screenshots_are_refused",
       "test_pms.IncidentDetailTests.test_screenshots_are_shown_to_the_reporter_and_qms_staff_only",
       "test_pms.IncidentDetailTests.test_a_sent_screenshot_cannot_be_changed"],
+     []),
+    ("URS-146", "Records", "A Change Request cannot be approved until its significance (effect on "
+     "safety, performance, intended purpose or the conformity assessment), whether the approved "
+     "body or a regulator must be notified, and the rationale for both are recorded.", "H",
+     ["test_standards.RecordWorkflowTests.test_change_needs_a_significance_decision_before_approval"],
+     []),
+    ("URS-147", "Registers", "QA or top management draft the appointment of the management "
+     "representative, PRRC or UK Responsible Person with their responsibilities and authority. "
+     "It takes effect only when a member of top management other than the appointee signs it, "
+     "ends any earlier appointment to the same role, and cannot be changed after signing.", "M",
+     ["test_standards.AppointmentTests.test_top_management_signs_and_nobody_signs_their_own",
+      "test_standards.AppointmentTests.test_engineer_cannot_draft_an_appointment",
+      "test_standards.AppointmentTests.test_a_new_appointment_ends_the_earlier_one",
+      "test_standards.AppointmentTests.test_pages_show_who_holds_each_role"],
      []),
 ]
 

@@ -95,6 +95,10 @@ PAGE_HELP = {
     "competence_detail": ("registers", "competence"),
     "competence_edit": ("registers", "competence"),
     "training_evaluate": ("registers", "training-effectiveness"),
+    "appointment_list": ("registers", "appointments"),
+    "appointment_create": ("registers", "appointments"),
+    "appointment_detail": ("registers", "appointments"),
+    "appointment_edit": ("registers", "appointments"),
     "retention": ("registers", "retention-decisions"),
     "conformity_checklist": ("registers", "conformity-checklists"),
     "conformity_edit": ("registers", "conformity-checklists"),
@@ -267,6 +271,17 @@ FIELD_HELP = {
                                 "verification and validation activities and who is responsible. "
                                 "For verification and validation: the pass criteria, set before "
                                 "testing."),
+        "change_significance": ("Change significance", "Whether the change affects the "
+                                "device's safety, performance, intended purpose or the basis of "
+                                "its conformity assessment (ISO 13485 7.3.9). Decided before the "
+                                "change is approved."),
+        "notify_regulator": ("Notify approved body or regulator", "Whether the approved body "
+                             "or a regulator must be told before the change is released, for "
+                             "example a substantial change under EU MDR or a change needing a "
+                             "new FDA submission. Decided before the change is approved."),
+        "significance_rationale": ("Significance rationale", "Why the change is or isn't "
+                                   "significant, and why notification is or isn't needed. QA "
+                                   "reviews it when approving the change."),
         "capa_type": ("CAPA type", "Corrective when a nonconformity has happened (ISO 13485 "
                       "8.5.2); preventive when it could happen and you act before it does "
                       "(8.5.3). Required before the actions are planned."),

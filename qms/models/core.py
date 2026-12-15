@@ -236,7 +236,8 @@ AUDITED_FIELDS = [
     "audit_scope", "auditee_id", "planned_date", "attendees", "review_inputs", "resource_needs",
     "nc_disposition", "concession_justification", "design_element", "acceptance_criteria",
     "capa_type", "no_investigation_reason", "audit_findings", "actions_raised", "fsca_action",
-    "fsca_recipients", "issued_on", "audit_programme_id",
+    "fsca_recipients", "issued_on", "audit_programme_id", "change_significance",
+    "notify_regulator", "significance_rationale",
 ]
 
 
@@ -344,6 +345,19 @@ class Record(models.Model):
         "Acceptance criteria", blank=True,
         help_text="The measurable criteria the design must meet, or the requirements it must "
                   "satisfy.")
+
+    # Significance of a change (7.3.9), decided before the change is approved
+    change_significance = models.CharField(
+        "Change significance", max_length=20, blank=True, choices=wf.CHANGE_SIGNIFICANCE,
+        help_text="Effect on safety, performance, intended purpose or the conformity assessment.")
+    notify_regulator = models.CharField(
+        "Notify approved body or regulator", max_length=10, blank=True,
+        choices=[("yes", "Yes"), ("no", "No")],
+        help_text="Must the approved body or a regulator be told before the change is released?")
+    significance_rationale = models.TextField(
+        "Significance rationale", blank=True,
+        help_text="Why the change is or isn't significant, and why notification is or isn't "
+                  "needed.")
 
     # CAPA type (8.5.2 corrective, 8.5.3 preventive)
     capa_type = models.CharField(

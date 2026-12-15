@@ -738,6 +738,32 @@ def assess_competence(record, user, secret: str, outcome: str, assessment: str,
     return record
 
 
+def sign_appointment(appointment, user, secret: str):
+    """Top management signs an appointment (ISO 13485 5.5.2), which puts it in effect and ends
+    any earlier appointment to the same role. Nobody signs their own appointment."""
+    from .models import Appointment
+    errors = _role_error(user, [wf.TOP_MANAGEMENT])
+    require(errors, appointment.status == "draft", "This appointment is already signed.")
+    require(errors, appointment.user_id != user.pk,
+            "Needs independent sign-off: nobody signs their own appointment.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    today = timezone.localdate()
+    with transaction.atomic():
+        for earlier in Appointment.objects.select_for_update().filter(
+                role=appointment.role, status="active").exclude(pk=appointment.pk):
+            earlier.status = "ended"
+            earlier.ended_on = max(today, earlier.effective_from)
+            earlier.save(_via_workflow=True, _actor=user,
+                         _comment=f"Replaced by {appointment.ref}")
+        appointment.status = "active"
+        sign(appointment, user, secret, "Appointment", from_status="draft", to_status="active",
+             comment=appointment.get_role_display())
+        appointment.save(_via_workflow=True, _actor=user)
+    return appointment
+
+
 def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
     """Evaluate whether completed training was effective (ISO 13485 6.2 d)."""
     device = assignment.version.document.device
@@ -817,6 +843,7 @@ REGISTER_EDITORS = {
     "QualityObjective": (wf.QA, wf.TOP_MANAGEMENT),
     "AuditProgrammeItem": (wf.QA,),
     "CompetenceRecord": (wf.QA,),
+    "Appointment": (wf.QA, wf.TOP_MANAGEMENT),
     "ConformityRequirement": wf.ANY_ROLE,
 }
 

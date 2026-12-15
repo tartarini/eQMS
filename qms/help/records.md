@@ -77,9 +77,10 @@ Reporting deadlines in the system are a reminder only. Always check the current 
 
 1. Create a Change Request describing the change and why, then **Start impact analysis**.
 2. Fill in the software item, impact analysis (risk, requirements, tests, regression scope), affected hazards and risk-file status.
-3. QA approves it with a signature. The author can't approve their own change. Don't start work before approval.
-4. Put the reference (for example CR-0007) in your branch name and commit messages. **Mark implemented**, add verification evidence, then **Mark verified**.
-5. QA closes it once the fix version is set.
+3. Decide the **Change significance** (does it affect safety, performance, intended purpose or the conformity assessment?), whether the approved body or a regulator must be notified before release, and write the rationale for both (ISO 13485 7.3.9).
+4. QA approves it with a signature. The author can't approve their own change. Don't start work before approval.
+5. Put the reference (for example CR-0007) in your branch name and commit messages. **Mark implemented**, add verification evidence, then **Mark verified**.
+6. QA closes it once the fix version is set.
 
 ## Complete a PMS activity
 
@@ -94,7 +95,7 @@ Post-market surveillance tasks are created automatically 30 days before they're 
 - **Internal audit:** start only when the lead auditor (the record's owner) is different from the auditee. The audit report records the **Audit findings**; if nonconformities were found, link the audit to a CAPA ("escalated to" or "triggered") before it can close. QA closes the audit with a signature from someone other than the person who created the record. Audits are planned in the [internal audit programme](/help/registers/#internal-audit-programme), which raises them automatically.
 - **Management review:** QA records the review as held once the inputs are written down. The decisions and resource needs are recorded and **Top management** closes it with a signature (ISO 13485 5.6). If the review decided on actions, set **Actions decided** to Yes and link the CAPA or Change Request that carries them first. The review is recorded against one device; for a multi-device organisation, record a review on each device or keep the QMS-wide minutes as a document.
 - **Nonconforming product:** QA records the disposition with a signature from someone other than the person who created the record. A **use as is under concession** disposition needs a written justification and the risk file checked first. The disposition is then verified before the record closes.
-- **Design control:** a design and development plan, input, output, verification or validation is submitted for review with its acceptance criteria, and QA approves it with a signature from someone other than the person who created it. A design review also needs its participants and date. Design verification and validation also need their results under **Verification evidence**. Approved design records are locked; a change to them goes through a Change Request.
+- **Design control:** a design and development plan, input, output, verification or validation is submitted for review with its acceptance criteria, and QA approves it with a signature from someone other than the person who created it. A design review also needs its participants and date. Design verification and validation also need their results under **Verification evidence**, and the **Software version** they were done on. Approved design records are locked; a change to them goes through a Change Request.
 
 ## Field safety notices
 
