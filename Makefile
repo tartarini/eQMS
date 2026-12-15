@@ -56,7 +56,7 @@ logs:  ## Follow logs of all dev services
 	$(COMPOSE) logs -f
 
 check:  ## Lint shell scripts, Compose files and Ansible playbooks
-	shellcheck deploy/scripts/*.sh scripts/*.sh
+	shellcheck deploy/scripts/*.sh deploy/apache/*.sh deploy/edge/*.sh scripts/*.sh
 	$(COMPOSE) -f compose.yaml config --quiet
 	cd deploy/ansible && for p in provision.yml deploy.yml restore-test.yml; do \
 	  ansible-playbook -i site.example/inventory.ini --syntax-check $$p; done

@@ -279,6 +279,17 @@ _url_prefix = os.environ.get("QMS_URL_PREFIX", "").strip().strip("/")
 QMS_URL_PREFIX = f"/{_url_prefix}" if _url_prefix else ""
 if QMS_URL_PREFIX:
     FORCE_SCRIPT_NAME = QMS_URL_PREFIX
+    # Several instances can share one domain under different prefixes (/qms, /predictte). Give
+    # each its own cookies: scoped to its path, and named after it, because a browser still sends
+    # the other instance's "/"-path cookie of the same name and Django would read that one.
+    _cookie_suffix = "_" + _url_prefix.replace("/", "_")
+    SESSION_COOKIE_NAME = "sessionid" + _cookie_suffix
+    SESSION_COOKIE_PATH = QMS_URL_PREFIX + "/"
+    CSRF_COOKIE_NAME = "csrftoken" + _cookie_suffix
+    CSRF_COOKIE_PATH = QMS_URL_PREFIX + "/"
+    # The cookie message store uses one fixed name for every site on the domain; keep messages
+    # in the session instead.
+    MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 QMS_BASE_URL = os.environ.get("QMS_BASE_URL", "http://127.0.0.1:8000")
 QMS_NOTIFICATIONS_ENABLED = True
 QMS_REMINDER_LOOKAHEAD_DAYS = 7

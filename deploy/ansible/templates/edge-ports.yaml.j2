@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# Admin tunnel ports of the instances behind the shared proxy, on the server's loopback only
+# (finding F7). Used with compose.edge.yaml.
+services:
+  web:
+    ports:
+{% for i in qms_shared_instances %}
+      - "127.0.0.1:{{ i.admin_port }}:{{ i.admin_port }}"   # {{ i.host }}
+{% endfor %}

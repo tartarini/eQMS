@@ -1,0 +1,90 @@
+# Shared proxy for a server that runs several SAMD_QMS instances (one per device), e.g.
+# https://predictte.samd.shef.ac.uk and https://samd.shef.ac.uk/qms on one VM. Apache terminates
+# HTTPS for every instance and forwards each domain and path to that instance's app over the
+# samd_qms_edge network. Installed to /opt/samd_qms_edge by deploy.yml, which also writes:
+#
+#   sites.conf.template   one virtual host per domain, one admin port per instance
+#   compose.ports.yaml    publishes those admin ports on the server's loopback interface
+#   .env                  certificate source and the domains certbot issues for
+#
+#   docker compose -f compose.edge.yaml -f compose.ports.yaml up -d
+#
+# The instances themselves run from compose.prod.yaml without its web and certbot services.
+name: samd_qms_edge
+
+services:
+  web:
+    # The same Apache image, base configuration and security rules as a single-instance server
+    # (deploy/apache/); only the site file differs.
+    build: ./apache
+    entrypoint: ["/bin/sh", "/usr/local/bin/qms-edge-entrypoint.sh"]
+    ports:
+      - "80:80"
+      - "443:443"
+      # Admin ports (one per instance, loopback only): compose.ports.yaml
+    volumes:
+      - ./apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro,z
+      - ./sites.conf.template:/etc/apache2-templates/sites.conf.template:ro,z
+      - ./entrypoint.sh:/usr/local/bin/qms-edge-entrypoint.sh:ro,z
+      # Certificates: the edge's own volume (certbot issues them), or a folder on the host
+      # (QMS_LETSENCRYPT_DIR, for certificates issued outside, e.g. a university wildcard).
+      - ${QMS_LETSENCRYPT_DIR:-letsencrypt}:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/certbot:ro
+      - tls:/usr/local/apache2/tls
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - edge
+      - outside
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "10"
+
+  certbot:
+    # Issues a Let's Encrypt certificate for each domain in QMS_ACME_DOMAINS, then renews them
+    # twice a day. Idle when the certificates come from outside (QMS_LETSENCRYPT_DIR).
+    image: certbot/certbot:v2.11.0
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        if [ -n "$$QMS_LETSENCRYPT_DIR" ]; then
+        echo "Certificates are managed outside this stack; certbot is idle.";
+        while :; do sleep 86400; done;
+        fi;
+        for d in $$QMS_ACME_DOMAINS; do
+        until [ -s /etc/letsencrypt/live/$$d/fullchain.pem ]; do
+        certbot certonly --webroot -w /var/www/certbot -d $$d
+        -m $$ACME_EMAIL --agree-tos --non-interactive || sleep 3600; done;
+        done;
+        while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 43200; done
+    environment:
+      QMS_ACME_DOMAINS: ${QMS_ACME_DOMAINS:-}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      QMS_LETSENCRYPT_DIR: ${QMS_LETSENCRYPT_DIR:-}
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme_webroot:/var/www/certbot
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - outside
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "10"
+
+networks:
+  edge:                # to the instances' apps; no route out (docker network create --internal)
+    name: ${QMS_EDGE_NETWORK:-samd_qms_edge}
+    external: true
+  outside:             # published ports, and certbot's calls to Let's Encrypt
+
+volumes:
+  letsencrypt:         # TLS certificates from Let's Encrypt; back up with the server
+  acme_webroot:        # challenge files for certificate issuance and renewal
+  tls:                 # self-signed certificates (administration sites, first start)

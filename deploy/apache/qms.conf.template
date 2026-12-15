@@ -55,6 +55,7 @@
 
 # Administration site for SSH tunnels: https://localhost:8443/admin/ on the operator's machine.
 # The certificate is self-signed, so the browser warns once; that is expected.
+Listen 8443
 <VirtualHost *:8443>
     ServerName localhost
 

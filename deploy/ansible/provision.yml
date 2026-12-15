@@ -5,6 +5,8 @@
 #
 # Safe to re-run. Installs Docker, hardens SSH, enables the firewall and automatic security
 # updates, creates the deploy user and directories, and schedules the off-site backup copy.
+# A server with several instances (tasks/instance.yml) is provisioned once per instance, in
+# turn: the system set-up repeats harmlessly, and each instance gets its folders and backups.
 # Run it as a user with sudo; after the first run, log in as the deploy user with your key.
 #
 # Red Hat differences: dnf and firewalld replace apt and ufw; chrony and sshd have their
@@ -15,8 +17,12 @@
   hosts: qms
   become: true
   gather_facts: true
+  serial: 1             # instances sharing a server must not run apt/dnf at the same time
 
   pre_tasks:
+    - name: Work out this instance and the others on its server
+      ansible.builtin.import_tasks: tasks/instance.yml
+
     - name: Check the operating system is supported
       ansible.builtin.assert:
         that:
@@ -204,6 +210,15 @@
         group: "{{ deploy_user }}"
         mode: "0750"
 
+    - name: Create the shared proxy's directory (several instances on this server)
+      ansible.builtin.file:
+        path: "{{ qms_edge_dir }}"
+        state: directory
+        owner: "{{ deploy_user }}"
+        group: "{{ deploy_user }}"
+        mode: "0750"
+      when: qms_shared_proxy | bool
+
     - name: Create the backup directory (written by the container user, uid 10001)
       ansible.builtin.file:
         path: "{{ backup_host_dir }}"
@@ -280,7 +295,7 @@
       ansible.builtin.assert:
         that:
           - backup_offsite_method in ['', 'rsync', 'gdrive']
-          - backup_offsite_method != 'rsync' or backup_offsite_target is match('^[^:]+:.+')
+          - backup_offsite_method != 'rsync' or qms_offsite_target is match('^[^:]+:.+')
           - >-
             backup_offsite_method != 'gdrive' or (backup_gdrive_shared_drive_id | length > 0
             and vault_backup_gdrive_service_account_json | default('') | length > 0
@@ -360,7 +375,7 @@
 
     - name: Schedule the nightly off-site copy of backups (after the 02:30 backup)
       ansible.builtin.cron:
-        name: samd_qms off-site backup
+        name: "{{ qms_project }} off-site backup"
         user: "{{ deploy_user }}"
         minute: "15"
         hour: "4"
