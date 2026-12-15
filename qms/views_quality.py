@@ -351,6 +351,16 @@ def deployment_edit(request, pk):
 
 
 @qms_member
+def trace_matrix(request, code):
+    """Design inputs to outputs, verification and validation (ISO 13485 7.3.4, 7.3.6, 7.3.7)."""
+    from . import trace
+    device = get_object_or_404(Device, code=code)
+    require_access(request, device)
+    return render(request, "qms/trace_matrix.html", {"device": device,
+                                                     "matrix": trace.build(device)})
+
+
+@qms_member
 def conformity_checklist(request, code):
     device = get_object_or_404(Device, code=code)
     require_access(request, device)

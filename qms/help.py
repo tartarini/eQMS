@@ -102,6 +102,7 @@ PAGE_HELP = {
     "retention": ("registers", "retention-decisions"),
     "conformity_checklist": ("registers", "conformity-checklists"),
     "deployments": ("devices", "releases-and-deployments"),
+    "trace_matrix": ("records", "trace-the-design"),
     "deployment_edit": ("devices", "releases-and-deployments"),
     "conformity_edit": ("registers", "conformity-checklists"),
     # risk
@@ -340,7 +341,9 @@ FIELD_HELP = {
     "link": ("records", "Link fields", {
         "link_type": ("Link type", "How this record relates to the other one, read as \"this "
                       "record … the other record\". For example a Problem Report \"is fixed by\" "
-                      "a Change Request; a Complaint is \"escalated to\" an Incident."),
+                      "a Change Request; a Complaint is \"escalated to\" an Incident; a design "
+                      "output \"satisfies\" a design input; a verification \"verifies\" a "
+                      "design output; a Software Release \"includes\" a Change Request."),
         "target_ref": ("Record reference", "The other record's reference, for example "
                        "CR-0003. It must belong to a device whose team you are on."),
     }),

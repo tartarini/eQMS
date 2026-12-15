@@ -25,10 +25,12 @@ There are twelve kinds of quality record. Each belongs to one device, moves thro
 
 ## Linking records
 
-Use **Traceability** on a record to link it to another by reference (for example CR-0003). Link types: *relates to*, *is fixed by*, *is caused by*, *escalated to*, *triggered*, *is verified by*. Some steps require a link:
+Use **Traceability** on a record to link it to another by reference (for example CR-0003). Link types: *relates to*, *is fixed by*, *is caused by*, *escalated to*, *triggered*, *is verified by*, *includes*, *satisfies*, *verifies*. Some steps require a link:
 
 - A Problem Report can't go to verification until it **is fixed by** a Change Request.
 - A complaint judged reportable can't close until it is **escalated to** an Incident.
+- A design output, verification or validation can't be approved until it is linked to what it traces to (see *Trace the design*).
+- A Software Release lists what it **includes**.
 
 Use the **Hazards** field to link a record to entries in the device's risk register.
 
@@ -107,6 +109,19 @@ Post-market surveillance tasks are created automatically 30 days before they're 
 - **Management review:** QA records the review as held once the inputs are written down. The decisions and resource needs are recorded and **Top management** closes it with a signature (ISO 13485 5.6). If the review decided on actions, set **Actions decided** to Yes and link the CAPA or Change Request that carries them first. The review is recorded against one device; for a multi-device organisation, record a review on each device or keep the QMS-wide minutes as a document.
 - **Nonconforming product:** QA records the disposition with a signature from someone other than the person who created the record. A **use as is under concession** disposition needs a written justification and the risk file checked first. The disposition is then verified before the record closes.
 - **Design control:** a design and development plan, input, output, verification or validation is submitted for review with its acceptance criteria, and QA approves it with a signature from someone other than the person who created it. A design review also needs its participants and date. Design verification and validation also need their results under **Verification evidence**, and the **Software version** they were done on. Approved design records are locked; a change to them goes through a Change Request.
+
+## Trace the design
+
+Design Control records form a chain from what the device must do to the evidence that it does it (ISO 13485 7.3.4, 7.3.6, 7.3.7):
+
+1. A **design input** (a requirement, user need or intended use) is approved first.
+2. A **design output** **satisfies** one or more approved inputs. It can't be approved until the link is there.
+3. A **design verification** **verifies** one or more approved outputs, with its results and the software version tested.
+4. A **design validation** **verifies** one or more approved inputs: it shows the device meets the user needs and intended use.
+
+Add each link from the later record (output, verification, validation), on its Traceability panel, before it is submitted for approval. Approved records are locked.
+
+**Design trace matrix** on the device page shows every input with its outputs, their verification and its validation, and flags inputs with no output, outputs with no verification, and outputs not linked to an input. The matrix and its gaps are also in the technical file (section 3).
 
 ## Release software
 

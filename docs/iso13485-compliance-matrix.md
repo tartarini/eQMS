@@ -1,7 +1,7 @@
 # ISO 13485:2016 clauses 4–8: application coverage matrix
 
 Standard: BS EN ISO 13485:2016+A11:2021 (annotated copy supplied by the user).
-Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 2 of the
+Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 3 of the
 [implementation plan](iso13485-implementation-plan.md). Each remaining gap names the phase of that
 plan that closes it.
 
@@ -87,10 +87,10 @@ root and name the class or function rather than a line number, so they stay vali
 | 7.2.3 | Communication with customers and regulators; advisory notices | Partial | Complaint, Incident and Field Safety Notice records | Regulatory communication is modelled for the MHRA only. **Phase 8:** UK, EU and US. |
 | 7.3.1–7.3.2 | Design and development procedures and planning: stages, reviews, V&V, responsibilities, traceability, resources | Supported | `DESIGN_ELEMENTS` ("plan"); `qms/workflow.py` (`DESIGN_CONTROL`); `qms/doc_route.py` (stage gates) | The design and development plan is a signed design record. |
 | 7.3.3 | Design inputs, reviewed and approved | Supported | `DESIGN_CONTROL`: submit requires acceptance criteria; independent QA approval | Completeness of the input set is a review judgement. |
-| 7.3.4 | Design outputs: meet inputs; acceptance criteria; verifiable against inputs; approved before release | Partial | Acceptance criteria required before submit; signed approval | An output's link to the inputs it meets is not enforced. **Phase 3:** `satisfies` links, enforced at approval, and a trace matrix. |
+| 7.3.4 | Design outputs: meet inputs; acceptance criteria; verifiable against inputs; approved before release | Supported | Acceptance criteria required before submit; signed approval; `_design_traced` (an output needs a `satisfies` link to an approved input); `qms/trace.py` | |
 | 7.3.5 | Design reviews at suitable stages, with participants and date | Supported | `_design_review_complete` | Stages are set in the design plan record. |
-| 7.3.6 | Design verification per plan; records of results, conclusions and actions | Partial | `design_element` = verification; `_design_vv_evidence` (results and software version required) | Nothing records which outputs a verification verifies. **Phase 3.** |
-| 7.3.7 | Design validation on representative product; records identifying the product | Supported | `design_element` = validation; `_design_vv_evidence` (results and software version required); technical file section `clinical` | The clinical evaluation report is a controlled document in the technical file. |
+| 7.3.6 | Design verification per plan; records of results, conclusions and actions | Supported | `design_element` = verification; `_design_vv_evidence` (results and software version); `_design_traced` (`verifies` an approved output); trace matrix in the technical file | |
+| 7.3.7 | Design validation on representative product; records identifying the product | Supported | `design_element` = validation; `_design_vv_evidence` (results and software version); `_design_traced` (`verifies` an approved input); technical file section `clinical` | The clinical evaluation report is a controlled document in the technical file. |
 | 7.3.8 | Design transfer | Supported | `qms/workflow.py` (`RELEASE`: verified build, contents, anomalies, QA's signed authorisation); `Deployment` register | For software, transfer is the authorised release and its deployment. |
 | 7.3.9 | Design changes: significance, review, verification, validation, approval; records | Supported | `CHANGE_REQUEST` (impact analysis, significance and notification decision with rationale, risk file check, independent approval); hazards linked | |
 | 7.3.10 | Design and development file | Supported | `qms/techfile.py` (`gather`) | The technical file build includes design records, changes and the release history. |
@@ -135,9 +135,8 @@ root and name the class or function rather than a line number, so they stay vali
 
 ## Summary
 
-- **Supported:** software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, validation, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
+- **Supported:** design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
 - **Partial or not covered**, by phase of the [implementation plan](iso13485-implementation-plan.md):
-  - Phase 3: design traceability (7.3.4, 7.3.6).
   - Phase 4: QMS-wide changes and management review (4.1.4, 5.4.2, 5.6.1, 5.6.2).
   - Phase 5: processes, infrastructure, software used in the QMS, monitoring tools (4.1.2, 4.1.3, 4.1.6, 6.3, 7.5.6, 7.6).
   - Phase 6: data analysis and process monitoring (8.2.5, 8.4, 8.5.1).

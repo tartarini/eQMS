@@ -127,6 +127,7 @@ urlpatterns = [
          name="appointment_edit"),
     path("retention/", views_quality.retention, name="retention"),
     path("devices/<str:code>/deployments/", views_quality.deployments, name="deployments"),
+    path("devices/<str:code>/trace/", views_quality.trace_matrix, name="trace_matrix"),
     path("deployments/<int:pk>/edit/", views_quality.deployment_edit, name="deployment_edit"),
     path("devices/<str:code>/conformity/", views_quality.conformity_checklist,
          name="conformity_checklist"),

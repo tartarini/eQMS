@@ -524,6 +524,8 @@ class RecordLink(models.Model):
         ("triggered", "triggered"),
         ("verified_by", "is verified by"),
         ("includes", "includes"),            # a Software Release includes a CR or PR
+        ("satisfies", "satisfies"),          # a design output satisfies a design input
+        ("verifies", "verifies"),            # V&V verifies an output, or validates an input
     ]
     source = models.ForeignKey(Record, on_delete=models.PROTECT, related_name="outgoing_links")
     target = models.ForeignKey(Record, on_delete=models.PROTECT, related_name="incoming_links")

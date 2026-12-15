@@ -290,6 +290,34 @@ def _release_udi(record):
     return None
 
 
+# Design traceability (ISO 13485 7.3.4: outputs verifiable against inputs; 7.3.6, 7.3.7: V&V
+# against the outputs and inputs). What each design element must be linked to, by which link,
+# before it is approved.
+DESIGN_TRACE = {
+    "output": ("satisfies", "input",
+               "A design output must be linked to the approved design input(s) it satisfies "
+               "('satisfies')."),
+    "verification": ("verifies", "output",
+                     "Design verification must be linked to the approved design output(s) it "
+                     "verifies ('verifies')."),
+    "validation": ("verifies", "input",
+                   "Design validation must be linked to the approved design input(s) (user needs "
+                   "and intended use) it validates ('verifies')."),
+}
+
+
+def _design_traced(record):
+    rule = DESIGN_TRACE.get(record.design_element)
+    if not rule:
+        return None
+    link_type, element, message = rule
+    if not record.outgoing_links.filter(link_type=link_type, target__record_type=DESIGN_CONTROL,
+                                        target__design_element=element,
+                                        target__status="closed").exists():
+        return message
+    return None
+
+
 def _linked_to(record, types, link_types=("escalated_to", "triggered")):
     return record.outgoing_links.filter(link_type__in=link_types,
                                         target__record_type__in=types).exists()
@@ -486,7 +514,8 @@ WORKFLOWS = {
                        checks=(_design_review_complete,)),
             Transition("approve", "Approve", ("in_review",), "closed", roles=(QA,),
                        signature="Design approval", independent=True,
-                       required=("investigation_summary",), checks=(_design_vv_evidence,)),
+                       required=("investigation_summary",),
+                       checks=(_design_vv_evidence, _design_traced)),
             Transition("reject", "Reject", ("in_review",), "rejected", roles=(QA,),
                        signature="Approval", comment_required=True),
         ],

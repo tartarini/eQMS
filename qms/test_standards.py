@@ -297,6 +297,9 @@ class RecordWorkflowTests(Base):
             self.step(d, "approve", self.qa)
         d.software_version = "1.4.0"
         d.save()
+        output = self.new(wf.DESIGN_CONTROL, design_element="output")
+        Record.objects.filter(pk=output.pk).update(status="closed")  # an approved output
+        self.link(d, output, "verifies")
         self.step(d, "approve", self.qa)
         self.assertEqual(d.status, "closed")
         plan = self.new(wf.DESIGN_CONTROL, design_element="plan",

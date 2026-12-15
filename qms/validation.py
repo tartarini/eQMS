@@ -899,6 +899,20 @@ REQUIREMENTS = [
       "test_software_release.SoftwareReleaseTests.test_a_field_safety_notice_lists_the_sites_running_the_affected_version",
       "test_software_release.SoftwareReleaseTests.test_pages_and_technical_file"],
      []),
+    ("URS-153", "Records", "A design output can be approved only when linked to the approved "
+     "design inputs it satisfies; a design verification only when linked to the approved "
+     "outputs it verifies; a design validation only when linked to the approved inputs it "
+     "validates.", "H",
+     ["test_design_trace.DesignTraceTests.test_an_output_needs_an_approved_input_it_satisfies",
+      "test_design_trace.DesignTraceTests.test_verification_needs_an_output_and_validation_an_input",
+      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results_and_version"],
+     []),
+    ("URS-154", "Devices", "Each device has a design trace matrix from inputs to outputs, "
+     "verification and validation, which flags inputs with no output, outputs with no "
+     "verification and outputs with no input. The matrix and its gaps are in the technical "
+     "file.", "M",
+     ["test_design_trace.DesignTraceTests.test_the_matrix_shows_the_chain_and_its_gaps"],
+     []),
 ]
 
 
