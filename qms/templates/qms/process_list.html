@@ -1,0 +1,22 @@
+{% extends "qms/base.html" %}
+{% block title %}QMS processes – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>QMS processes</h1>
+  <a class="btn" href="{% url 'qms:process_create' %}">New process</a>
+</div>
+<p class="muted small" style="max-width:760px">The processes of the QMS, their owners, sequence and interaction, controls and measures, with the risk-based level of control each gets (ISO 13485 4.1.2, 4.1.3).</p>
+<div class="panel">
+<table>
+  <tr><th>Process</th><th>Owner</th><th>Risk</th><th>Procedures</th><th>Objectives</th><th>Audited</th></tr>
+  {% for p in processes %}
+  <tr><td><a href="{% url 'qms:process_detail' p.ref %}">{{ p.ref }}</a> {{ p.name }}{% if not p.active %} <span class="badge">inactive</span>{% endif %}</td>
+    <td class="small">{{ p.owner.get_full_name|default:p.owner.username|default:"—" }}</td>
+    <td><span class="badge {% if p.risk == 'high' %}bad{% elif p.risk == 'medium' %}warn{% endif %}">{{ p.get_risk_display }}</span></td>
+    <td class="small">{% for d in p.procedures.all %}{{ d.number }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+    <td class="small">{% for o in p.objectives.all %}{{ o.ref }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+    <td class="small">{% if p.audits.all %}{{ p.audits.all|length }} programme line(s){% else %}<span class="badge warn">not in the audit programme</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">No processes yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

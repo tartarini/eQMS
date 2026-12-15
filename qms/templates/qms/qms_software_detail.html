@@ -1,0 +1,33 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ s.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:software_list' %}">Software used in the QMS</a></p>
+<h1>{{ s.ref }} {{ s.name }} {{ s.version }}</h1>
+<p class="small muted">{{ s.get_use_display }} · risk {{ s.get_risk_display|lower }} ·
+  {% if s.needs_validation %}<span class="badge warn">{% if s.status == "validated" %}validated version {{ s.validated_version }}: revalidate{% else %}{{ s.get_status_display }}{% endif %}</span>{% else %}<span class="badge done">{{ s.get_status_display }}</span>{% endif %}</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Software</h2><a class="btn secondary" href="{% url 'qms:software_edit' s.ref %}">Edit</a></div>
+      <table>
+        <tr><th style="width:35%">Supplier</th><td>{{ s.supplier|default:"—" }}</td></tr>
+        <tr><th>Intended use</th><td style="white-space:pre-wrap">{{ s.intended_use }}</td></tr>
+        <tr><th>Validation approach</th><td style="white-space:pre-wrap">{{ s.validation_approach }}</td></tr>
+        <tr><th>Revalidation triggers</th><td style="white-space:pre-wrap">{{ s.revalidation_triggers|default:"—" }}</td></tr>
+        <tr><th>Last validation</th><td style="white-space:pre-wrap">{% if s.validated_on %}{{ s.validated_on|date:"d M Y" }}{% if s.validated_version %}, version {{ s.validated_version }}{% endif %}: {{ s.validation_summary }}{% else %}Not validated yet.{% endif %}</td></tr>
+      </table>
+    </div>
+    {% include "qms/_audit.html" %}
+  </div>
+  <div>
+    {% if s.status != "retired" %}
+    <div class="panel">
+      <h2 style="margin-top:0">Record validation <span class="badge warn">signature</span></h2>
+      <p class="small muted">QA. Validates the version in use ({{ s.version }}). Changing the version afterwards flags it for revalidation.</p>
+      <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Sign validation</button></form>
+    </div>
+    {% endif %}
+    {% include "qms/_signatures.html" %}
+  </div>
+</div>
+{% endblock %}

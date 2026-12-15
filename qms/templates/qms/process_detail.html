@@ -1,0 +1,26 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ p.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:process_list' %}">QMS processes</a></p>
+<h1>{{ p.ref }} {{ p.name }}</h1>
+<p class="small muted">Owner: {{ p.owner.get_full_name|default:p.owner.username|default:"not set" }} · Risk <span class="badge {% if p.risk == 'high' %}bad{% elif p.risk == 'medium' %}warn{% endif %}">{{ p.get_risk_display }}</span>{% if not p.active %} · <span class="badge">inactive</span>{% endif %}</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Process</h2><a class="btn secondary" href="{% url 'qms:process_edit' p.ref %}">Edit</a></div>
+      <table>
+        <tr><th style="width:35%">Purpose</th><td style="white-space:pre-wrap">{{ p.purpose|default:"—" }}</td></tr>
+        <tr><th>Inputs</th><td style="white-space:pre-wrap">{{ p.inputs|default:"—" }}</td></tr>
+        <tr><th>Outputs</th><td style="white-space:pre-wrap">{{ p.outputs|default:"—" }}</td></tr>
+        <tr><th>Sequence and interaction</th><td style="white-space:pre-wrap">{{ p.interactions|default:"—" }}</td></tr>
+        <tr><th>Criteria and controls</th><td style="white-space:pre-wrap">{{ p.controls|default:"—" }}</td></tr>
+        <tr><th>Monitoring and measures</th><td style="white-space:pre-wrap">{{ p.measures|default:"—" }}</td></tr>
+        <tr><th>Procedures</th><td>{% for d in p.procedures.all %}<a href="{% url 'qms:document_detail' d.number %}">{{ d.number }}</a> {{ d.title }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>
+        <tr><th>Quality objectives</th><td>{% for o in p.objectives.all %}<a href="{% url 'qms:objective_detail' o.ref %}">{{ o.ref }}</a> {{ o.title }}: {{ o.latest_result|default:"no result yet" }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>
+        <tr><th>Audit programme</th><td>{% for a in audits %}<a href="{% url 'qms:programme_edit' a.pk %}">{{ a.area }}</a> ({{ a.device.code|default:"Whole QMS" }}, every {{ a.interval_months }} months, next {{ a.next_due|date:"d M Y" }}){% if not forloop.last %}<br>{% endif %}{% empty %}<span class="badge warn">not audited</span>{% endfor %}</td></tr>
+      </table>
+    </div>
+  </div>
+  <div>{% include "qms/_audit.html" %}</div>
+</div>
+{% endblock %}

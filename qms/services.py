@@ -773,6 +773,52 @@ def sign_appointment(appointment, user, secret: str):
     return appointment
 
 
+def record_maintenance(item, user, secret: str, performed_on, outcome: str, details: str):
+    """Record maintenance done on an infrastructure item (ISO 13485 6.3), signed by the person
+    who did it. The next due date moves on from the date it was done."""
+    from .models import MaintenanceRecord
+    errors = _role_error(user, [wf.ENGINEER, wf.QA])
+    require(errors, item.active, f"{item.ref} is not active.")
+    require(errors, outcome in dict(MaintenanceRecord.OUTCOMES), "Choose the outcome.")
+    require(errors, bool(details.strip()), "Say what was done and where the evidence is.")
+    require(errors, performed_on is not None and performed_on <= timezone.localdate(),
+            "Give the date it was done (not in the future).")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        rec = MaintenanceRecord(item=item, performed_on=performed_on, outcome=outcome,
+                                details=details, performed_by=user)
+        rec.save(_actor=user)
+        sign(rec, user, secret, "Maintenance record", comment=f"{outcome}: {details}")
+        if outcome != "not_done":
+            item.next_due = add_months(performed_on, item.interval_months)
+            item.save(_actor=user, _comment=f"Maintenance done {performed_on}")
+    return rec
+
+
+def validate_software(software, user, secret: str, outcome: str, summary: str):
+    """QA records, with a signature, whether software used in the QMS is validated for its
+    intended use at the version in use (ISO 13485 4.1.6, 7.5.6, 7.6)."""
+    errors = _role_error(user, [wf.QA])
+    require(errors, software.status != "retired", f"{software.ref} is retired.")
+    require(errors, outcome in ("validated", "not_validated"), "Choose the outcome.")
+    require(errors, bool(summary.strip()),
+            "Summarise the validation done and where the evidence is.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        software.status = outcome
+        software.validated_version = software.version if outcome == "validated" else ""
+        software.validated_on = timezone.localdate()
+        software.validation_summary = summary
+        sign(software, user, secret, "Software validation", to_status=outcome,
+             comment=f"{software.version}: {summary}")
+        software.save(_via_workflow=True, _actor=user, _comment=summary)
+    return software
+
+
 def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
     """Evaluate whether completed training was effective (ISO 13485 6.2 d)."""
     device = assignment.version.document.device
@@ -855,6 +901,9 @@ REGISTER_EDITORS = {
     "Appointment": (wf.QA, wf.TOP_MANAGEMENT),
     "ConformityRequirement": wf.ANY_ROLE,
     "Deployment": wf.ANY_ROLE,
+    "QmsProcess": (wf.QA, wf.TOP_MANAGEMENT),
+    "InfrastructureItem": (wf.QA, wf.ENGINEER),
+    "QmsSoftware": (wf.QA, wf.ENGINEER),
 }
 
 

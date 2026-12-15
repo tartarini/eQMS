@@ -934,6 +934,27 @@ REQUIREMENTS = [
      ["test_qms_scope.QmsScopeTests.test_the_input_pack_is_frozen_when_the_review_is_held",
       "test_qms_scope.QmsScopeTests.test_a_device_review_counts_only_that_device"],
      []),
+    ("URS-158", "Registers", "QA or top management keep a register of QMS processes with "
+     "owner, inputs and outputs, sequence and interaction, procedures, controls, measures, "
+     "linked quality objectives and risk level; audit programme lines link to the process "
+     "audited; management review inputs list each process with its measures.", "M",
+     ["test_qms_registers.RegisterTests.test_process_register_is_kept_by_qa_and_linked_to_the_audit_programme"],
+     []),
+    ("URS-159", "Registers", "Infrastructure that affects quality is registered with its "
+     "maintenance activity and interval. Maintenance is recorded with a signature by the person "
+     "who did it, cannot be changed, and moves the next due date on; overdue maintenance is "
+     "flagged.", "M",
+     ["test_qms_registers.RegisterTests.test_maintenance_is_signed_and_moves_the_due_date_on",
+      "test_qms_registers.RegisterTests.test_maintenance_not_done_leaves_the_item_due",
+      "test_qms_registers.RegisterTests.test_register_pages"],
+     []),
+    ("URS-160", "Registers", "Software used in the QMS, in production and service provision, "
+     "or for monitoring and measurement is registered with its intended use, risk and "
+     "validation approach. QA records its validation with a signature for the version in use; "
+     "a later change of version flags it for revalidation.", "H",
+     ["test_qms_registers.RegisterTests.test_software_is_validated_by_qa_and_flagged_when_the_version_changes",
+      "test_qms_registers.RegisterTests.test_register_pages"],
+     []),
 ]
 
 

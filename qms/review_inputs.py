@@ -94,6 +94,15 @@ def build_pack(record) -> str:
     if not objectives.exists():
         out.append("- No quality objectives.")
 
+    from .models import QmsProcess
+    processes = list(QmsProcess.objects.filter(active=True).prefetch_related("objectives"))
+    if processes:
+        out.append("- QMS processes and their measures:")
+        for proc in processes:
+            measured = "; ".join(f"{o.ref} {o.get_status_display()}" for o in proc.objectives.all())
+            out.append(f"  - {proc.ref} {proc.name} (risk {proc.get_risk_display().lower()}): "
+                       f"{measured or proc.measures or 'no measure recorded'}")
+
     out += ["", "f) Monitoring and measurement of product"]
     out.append(line("Problem Reports raised", _count(new, record_type=wf.PROBLEM_REPORT)))
     out.append(line("Problem Reports open now", _count(open_, record_type=wf.PROBLEM_REPORT)))
@@ -124,6 +133,13 @@ def build_pack(record) -> str:
     out.append(line("Changes to the QMS itself (no device) closed",
                     closed.filter(record_type=wf.CHANGE_REQUEST, device__isnull=True).count()))
     out.append(line("Change Requests open now", _count(open_, record_type=wf.CHANGE_REQUEST)))
+
+    from .models import InfrastructureItem, QmsSoftware
+    out += ["", "Infrastructure and software used in the QMS"]
+    out.append(line("Infrastructure maintenance overdue",
+                    sum(1 for i in InfrastructureItem.objects.all() if i.overdue)))
+    out.append(line("Software awaiting validation or revalidation",
+                    sum(1 for s in QmsSoftware.objects.all() if s.needs_validation)))
 
     out += ["", "Suppliers"]
     suppliers = list(Supplier.objects.all())

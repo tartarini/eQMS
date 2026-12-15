@@ -15,6 +15,8 @@ from .quality import (Appointment, AuditProgrammeItem, CompetenceRecord,  # noqa
                       ConformityRequirement, QualityObjective, RetentionDecision)
 from .access_requests import AccessRequest  # noqa
 from .release import Deployment  # noqa
+from .registers import (InfrastructureItem, MaintenanceRecord, QmsProcess,  # noqa
+                        QmsSoftware)
 from .organisation import (AUTHORISED_REP as AUTHORISED_REP_ROLE,  # noqa
                            DISTRIBUTOR as DISTRIBUTOR_ROLE, IMPORTER as IMPORTER_ROLE,
                            MANUFACTURER as MANUFACTURER_ROLE, OPERATOR_ROLE_LABELS,

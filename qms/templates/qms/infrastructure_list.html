@@ -1,0 +1,20 @@
+{% extends "qms/base.html" %}
+{% block title %}Infrastructure – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Infrastructure</h1>
+  <a class="btn" href="{% url 'qms:infrastructure_create' %}">New item</a>
+</div>
+<p class="muted small" style="max-width:760px">Infrastructure whose maintenance affects quality, the maintenance each needs and how often, and signed records of maintenance done (ISO 13485 6.3).</p>
+<div class="panel">
+<table>
+  <tr><th>Item</th><th>Category</th><th>Supplier</th><th>Every</th><th>Next due</th></tr>
+  {% for i in items %}
+  <tr><td><a href="{% url 'qms:infrastructure_detail' i.ref %}">{{ i.ref }}</a> {{ i.name }}{% if not i.active %} <span class="badge">inactive</span>{% endif %}</td>
+    <td class="small">{{ i.get_category_display }}</td><td class="small">{{ i.supplier|default:"—" }}</td>
+    <td class="small">{{ i.interval_months }} months</td>
+    <td>{% if i.overdue %}<span class="badge bad">{{ i.next_due|date:"d M Y" }}</span>{% else %}{{ i.next_due|date:"d M Y" }}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">No infrastructure recorded yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

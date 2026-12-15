@@ -7,6 +7,9 @@
 | Quality objectives | ISO 13485 5.4.1 | QA or Top management |
 | Audit and review programme | ISO 13485 8.2.4, 5.6.1 | QA plans it; audits and reviews run as Internal Audit and Management Review records |
 | Competence and training effectiveness | ISO 13485 6.2 | QA, never for themselves |
+| QMS processes | ISO 13485 4.1.2, 4.1.3 | Maintained by QA or Top management |
+| Infrastructure | ISO 13485 6.3 | Maintenance signed by whoever did it (Engineer or QA) |
+| Software used in the QMS | ISO 13485 4.1.6, 7.5.6, 7.6 | QA validates |
 | Appointments | ISO 13485 5.5.2; EU MDR Art. 15 | Top management, never their own |
 | Retention decisions | ISO 13485 4.2.4, 4.2.5 | QA |
 | Conformity checklists | UK MDR 2002 Annex I (Essential Requirements); EU MDR Annex I (GSPRs) | Edited by the device team; approved with the technical file |
@@ -38,6 +41,24 @@ QA assesses the record with a signature: *Competent* or *Not yet competent*. Nob
 ## Training effectiveness
 
 Signing *read and understood* shows training happened, not that it worked. Completed training appears under **Training effectiveness to evaluate** on the Competence page. QA checks it (an observed task, a short quiz, a review of records the person produced since), records how, chooses *Effective* or *Not effective* and signs. Trainees never evaluate their own training. Arrange retraining for anything not effective.
+
+## QMS processes
+
+The process register lists the QMS processes: for each, its owner, purpose, inputs and outputs, the processes before and after it (sequence and interaction), the procedures that describe it, how it is controlled, how it is measured (and the quality objectives that measure it), and its **risk**: how much harm a failure of the process could do, which sets how closely it is controlled and audited (ISO 13485 4.1.2, 4.1.3).
+
+Link each audit programme line to the process it audits. The register flags processes that are not in the audit programme, and management review inputs list each process with its measures.
+
+## Infrastructure
+
+Record the infrastructure whose maintenance affects quality: hosting, the build and deployment pipeline, backups, monitoring, the information systems that hold QMS records (ISO 13485 6.3). For each, say how it affects quality, what maintenance it needs (for example security updates, a restore test, certificate renewal) and how often.
+
+When maintenance is done, open the item and **Record maintenance**: the date, the outcome and what was done with the evidence, signed by the person who did it. The next due date moves on by the interval. Overdue items are flagged here and in the management review inputs.
+
+## Software used in the QMS
+
+List the software the QMS relies on (ISO 13485 4.1.6): for example the issue tracker, the code hosting and CI service, the e-signature tool, SAMD_QMS itself. Include software used to build and deploy the device (7.5.6) and to test or monitor it (7.6).
+
+For each, record its intended use, the version in use, the risk if it fails, how it is validated (proportionate to risk: a vendor assessment, a configuration check, test scripts) and what changes need revalidation. QA then records the validation with a signature: *Validated for its intended use* or *Not fit for use*. Changing the version in use flags the software for revalidation.
 
 ## Appointments
 

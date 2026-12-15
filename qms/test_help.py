@@ -25,7 +25,9 @@ def app_forms():
                  "QualityObjectiveForm", "ObjectiveReviewForm", "AuditProgrammeItemForm",
                  "CompetenceRecordForm", "CompetenceAssessmentForm",
                  "TrainingEffectivenessForm", "RetentionDecisionForm",
-                 "ConformityRequirementForm"]:
+                 "ConformityRequirementForm", "AppointmentForm", "AppointmentSignForm",
+                 "DeploymentForm", "QmsProcessForm", "InfrastructureItemForm", "MaintenanceForm",
+                 "QmsSoftwareForm", "SoftwareValidationForm"]:
         out.append((name, getattr(F, name)()))
     from django.contrib.auth.models import AnonymousUser
     from .models import DocumentVersion
