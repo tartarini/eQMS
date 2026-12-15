@@ -16,4 +16,6 @@ urlpatterns = [
          name="report_screenshot"),
     path("triage/", views.triage_list, name="triage_list"),
     path("triage/<str:number>/", views.triage_update, name="triage_update"),
+    path("triage/<str:number>/promote/", views.report_promote, name="report_promote"),
+    path("triage/<str:number>/close/", views.report_close, name="report_close"),
 ]

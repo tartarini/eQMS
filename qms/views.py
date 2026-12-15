@@ -161,6 +161,7 @@ def record_detail(request, ref):
                    for s in wf.WORKFLOWS[record.record_type]["states"]],
         "doc_versions": record.document_versions.select_related("document"),
         "risk_controls": record.risk_controls.select_related("hazard"),
+        "pms_reports": list(record.pms_reports.all()),
     })
 
 

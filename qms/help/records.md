@@ -55,6 +55,15 @@ Add evidence such as logs, test reports and screenshots under **Attachments**. Y
 
 If a complaint needs no investigation, for example a duplicate of one already investigated, write the **Reason for not investigating** and QA chooses **Do not investigate (with justification)**, signed by someone other than the author. The complaint goes straight to the reportability decision (ISO 13485 8.2.2).
 
+## Handle a post-market report
+
+Feedback, complaints and suspected incidents sent through the surveillance pages appear under **Triage**. Open a report to work on it.
+
+1. If it needs investigating, choose **Complaint**, **Incident** or **Problem Report** under *Raise a QMS record*. The new record starts with the report's details and links back to it. Work the record as usual.
+2. The report closes with **Close report** once its QMS record is closed.
+3. A complaint or suspected incident that doesn't need a QMS record (for example a duplicate) can only be closed by QA with a written justification and a signature. Feedback closes with a written reason.
+4. A report that states harm or a high or critical severity is also listed on the risk register. When closing it, record the outcome of the risk register review.
+
 ## Report an incident to the MHRA
 
 1. Creating an Incident immediately emails QA and the Clinical Safety Officers on the device's team.

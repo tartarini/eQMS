@@ -212,5 +212,34 @@ class ExternalIssueForm(forms.Form):
 
 
 class TriageForm(forms.Form):
-    status = forms.ChoiceField(choices=Report.STATUSES, label="Status",
-                               help_text="Where this report is in the QMS process.")
+    status = forms.ChoiceField(choices=[s for s in Report.STATUSES if s[0] != "closed"],
+                               label="Status",
+                               help_text="Where this report is in the QMS process. Close it with "
+                                         "Close report.")
+
+
+class PromoteForm(forms.Form):
+    record_type = forms.ChoiceField(
+        label="Raise a QMS record",
+        help_text="A Complaint for a dissatisfaction, an Incident for a suspected serious "
+                  "incident, a Problem Report for a defect to fix. The record carries the "
+                  "investigation and decisions; this report closes once it is closed.")
+
+    def __init__(self, *args, **kwargs):
+        from .services import PROMOTE_TYPES
+        super().__init__(*args, **kwargs)
+        self.fields["record_type"].choices = PROMOTE_TYPES
+
+
+class CloseForm(forms.Form):
+    note = forms.CharField(
+        label="Reason for closing", required=False, widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Needed when there is no QMS record. For a complaint or suspected incident, "
+                  "justify why it is not handled as one.")
+    hazard_review = forms.ChoiceField(
+        label="Risk register review", required=False,
+        choices=[("", "—")] + Report.HAZARD_REVIEWS,
+        help_text="Needed when the report states harm or a high or critical severity.")
+    password = forms.CharField(
+        label="Password or signing PIN", required=False, widget=forms.PasswordInput,
+        help_text="QA signs when a complaint or suspected incident closes without a QMS record.")

@@ -7,6 +7,21 @@
 </div>
 <p class="muted small">{% if current_device %}{{ current_device.name }}. {% else %}All devices; choose one in the header to see its risk file. {% endif %}Score = severity × probability. Green: acceptable · Amber: reduce as far as possible · Red: unacceptable.</p>
 
+{% if pms_flagged %}
+<div class="panel">
+  <h2 style="margin-top:0">Post-market reports to review against the hazards <span class="badge warn">{{ pms_flagged|length }}</span></h2>
+  <p class="small muted">Open reports that state harm or a high or critical severity (ISO 13485 8.2.1, ISO 14971 10). Each records the outcome of this review when it is closed.</p>
+  <table>
+    <tr><th>Report</th><th>Device</th><th>Harm</th><th>Severity</th><th>QMS record</th></tr>
+    {% for r in pms_flagged %}
+    <tr><td><a href="{% url 'pms:report_detail' r.number %}">{{ r.number }}</a> {{ r.title }}</td><td>{{ r.device.code }}</td>
+      <td class="small">{{ r.get_harm_display|default:"—" }}</td><td class="small">{{ r.get_severity_display|default:"—" }}</td>
+      <td>{% if r.qms_record %}<a href="{% url 'qms:record_detail' r.qms_record.ref %}">{{ r.qms_record.ref }}</a>{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
 <div class="grid">
   <div class="panel">
     <h2 style="margin-top:0">Before risk controls</h2>

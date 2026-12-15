@@ -858,6 +858,29 @@ REQUIREMENTS = [
       "test_standards.AppointmentTests.test_a_new_appointment_ends_the_earlier_one",
       "test_standards.AppointmentTests.test_pages_show_who_holds_each_role"],
      []),
+    ("URS-148", "Surveillance", "QMS staff on a device's team raise a Complaint, Incident or "
+     "Problem Report record from a post-market report. The record is linked to the report and "
+     "starts with its details; each report is linked to at most one record.", "H",
+     ["test_pms_qms.PmsToQmsTests.test_a_complaint_is_promoted_to_a_linked_qms_complaint",
+      "test_pms_qms.PmsToQmsTests.test_only_the_device_team_can_promote",
+      "test_pms_qms.PmsToQmsTests.test_triage_pages_promote_and_close"],
+     []),
+    ("URS-149", "Surveillance", "A post-market report with a QMS record closes only once that "
+     "record is closed. A complaint or suspected incident without one closes only with a "
+     "justification signed by QA on the device, who is not the reporter; feedback without one "
+     "closes with a written reason. Status changes only through triage.", "H",
+     ["test_pms_qms.PmsToQmsTests.test_a_report_with_a_qms_record_closes_once_the_record_is_closed",
+      "test_pms_qms.PmsToQmsTests.test_a_complaint_without_a_qms_record_needs_a_justification_signed_by_qa",
+      "test_pms_qms.PmsToQmsTests.test_qa_cannot_sign_the_closure_of_their_own_report",
+      "test_pms_qms.PmsToQmsTests.test_feedback_closes_with_a_reason_and_no_signature",
+      "test_pms_qms.PmsToQmsTests.test_status_and_link_change_only_through_triage"],
+     []),
+    ("URS-150", "Surveillance", "Open post-market reports that state harm or a high or critical "
+     "severity are listed on the risk register, and cannot close without the outcome of the "
+     "risk register review. Closed reports come under the retention rules.", "H",
+     ["test_pms_qms.PmsToQmsTests.test_harm_or_high_severity_needs_the_risk_register_review",
+      "test_pms_qms.PmsToQmsTests.test_closed_reports_come_under_retention"],
+     []),
 ]
 
 

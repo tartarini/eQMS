@@ -438,7 +438,9 @@ class SoftwareItemMigrationTests(TransactionTestCase):
 
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes("qms"))
+        # Every app's latest migration: going back also unapplied apps that depend on qms
+        # (pms), and later tests need their tables.
+        executor.migrate(executor.loader.graph.leaf_nodes())
         self.assertEqual(Record.objects.get(ref="PR-9001").software_item, "ASR")
         self.assertEqual(Hazard.objects.get(ref="HAZ-901").software_item, "Web app")
         dev = Device.objects.get(code="LEG")

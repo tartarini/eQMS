@@ -43,7 +43,10 @@
         {% for c in risk_controls %}
         <tr><td>Implements risk control on <a href="{% url 'qms:hazard_detail' c.hazard.ref %}">{{ c.hazard.ref }}</a>: {{ c.description|truncatechars:80 }}</td><td></td></tr>
         {% endfor %}
-        {% if not outgoing and not incoming and not doc_versions and not risk_controls %}<tr><td class="muted">No links yet.</td></tr>{% endif %}
+        {% for r in pms_reports %}
+        <tr><td>Raised from post-market report <a href="{% url 'pms:report_detail' r.number %}">{{ r.number }}</a> {{ r.title }} <span class="badge">{{ r.get_kind_display }}</span>{% if r.needs_hazard_review %} <span class="badge warn">harm or high severity</span>{% endif %}</td><td></td></tr>
+        {% endfor %}
+        {% if not outgoing and not incoming and not doc_versions and not risk_controls and not pms_reports %}<tr><td class="muted">No links yet.</td></tr>{% endif %}
       </table>
       {% if not record.is_locked %}
       <form method="post" action="{% url 'qms:record_link' record.ref %}" class="filters" style="margin-top:12px">

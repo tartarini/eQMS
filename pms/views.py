@@ -8,12 +8,16 @@ from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from qms import roles
 
 from . import activation
-from .forms import (DetailedReportForm, ExternalIssueForm, RegistrationForm, ReportForm,
-                    TriageForm)
+from qms.services import TransitionError
+
+from . import services
+from .forms import (CloseForm, DetailedReportForm, ExternalIssueForm, PromoteForm,
+                    RegistrationForm, ReportForm, TriageForm)
 from .links import PROVIDER_LABELS, parse_issue_url
 from .models import ExternalIssue, PmsProfile, Report, ReportAttachment
 
@@ -137,10 +141,19 @@ def _visible_report(request, number):
 def report_detail(request, number):
     report = _visible_report(request, number)
     staff = is_qms_staff(request.user)
-    return render(request, "pms/report_detail.html", {
+    context = {
         "report": report, "staff": staff,
         "issue_form": ExternalIssueForm(), "triage_form": TriageForm(initial={"status": report.status}),
-        "issues": report.external_issues.all(), "providers": PROVIDER_LABELS})
+        "issues": report.external_issues.all(), "providers": PROVIDER_LABELS}
+    if staff:
+        from qms.models import Signature
+        context.update({
+            "promote_form": PromoteForm(initial={
+                "record_type": services.DEFAULT_PROMOTE_TYPE[report.kind]}),
+            "close_form": CloseForm(),
+            "signatures": Signature.for_object(report),
+        })
+    return render(request, "pms/report_detail.html", context)
 
 
 @login_required
@@ -184,15 +197,60 @@ def triage_list(request):
         "reports": reports, "statuses": Report.STATUSES, "current_status": status})
 
 
-@login_required
-def triage_update(request, number):
+def _staff_report(request, number):
     if not is_qms_staff(request.user):
         raise PermissionDenied
-    report = get_object_or_404(Report, number=number)
+    return get_object_or_404(Report.objects.select_related("device", "qms_record"),
+                             number=number)
+
+
+def _run(request, fn, *args, success, **kwargs):
+    try:
+        result = fn(*args, **kwargs)
+    except TransitionError as exc:
+        for error in exc.errors:
+            messages.error(request, error)
+        return None
+    messages.success(request, success)
+    return result
+
+
+@login_required
+def triage_update(request, number):
+    report = _staff_report(request, number)
     if request.method == "POST":
         form = TriageForm(request.POST)
         if form.is_valid():
-            report.status = form.cleaned_data["status"]
-            report.save()
-            messages.success(request, f"{report.number} is now {report.get_status_display().lower()}.")
+            status = form.cleaned_data["status"]
+            _run(request, services.set_status, report, request.user, status,
+                 success=f"{report.number} is now {dict(Report.STATUSES)[status].lower()}.")
+        else:
+            messages.error(request, "Choose a status.")
     return redirect("pms:report_detail", number=report.number)
+
+
+@login_required
+@require_POST
+def report_promote(request, number):
+    report = _staff_report(request, number)
+    form = PromoteForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Choose the kind of QMS record.")
+        return redirect("pms:report_detail", number=number)
+    record = _run(request, services.promote, report, request.user,
+                  form.cleaned_data["record_type"], success="QMS record raised.")
+    if record:
+        return redirect("qms:record_detail", ref=record.ref)
+    return redirect("pms:report_detail", number=number)
+
+
+@login_required
+@require_POST
+def report_close(request, number):
+    report = _staff_report(request, number)
+    form = CloseForm(request.POST)
+    if form.is_valid():
+        _run(request, services.close, report, request.user, form.cleaned_data["note"],
+             form.cleaned_data["hazard_review"], form.cleaned_data["password"],
+             success=f"{report.number} closed.")
+    return redirect("pms:report_detail", number=number)
