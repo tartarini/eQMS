@@ -1,7 +1,7 @@
 # ISO 13485:2016 clauses 4–8: application coverage matrix
 
 Standard: BS EN ISO 13485:2016+A11:2021 (annotated copy supplied by the user).
-Last reviewed in December 2026, against `main` plus the Phase 0 and Phase 1 changes of the
+Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 2 of the
 [implementation plan](iso13485-implementation-plan.md). Each remaining gap names the phase of that
 plan that closes it.
 
@@ -91,21 +91,21 @@ root and name the class or function rather than a line number, so they stay vali
 | 7.3.5 | Design reviews at suitable stages, with participants and date | Supported | `_design_review_complete` | Stages are set in the design plan record. |
 | 7.3.6 | Design verification per plan; records of results, conclusions and actions | Partial | `design_element` = verification; `_design_vv_evidence` (results and software version required) | Nothing records which outputs a verification verifies. **Phase 3.** |
 | 7.3.7 | Design validation on representative product; records identifying the product | Supported | `design_element` = validation; `_design_vv_evidence` (results and software version required); technical file section `clinical` | The clinical evaluation report is a controlled document in the technical file. |
-| 7.3.8 | Design transfer | Not covered | — | In scope: for software this is release and deployment. **Phase 2:** Release record. |
+| 7.3.8 | Design transfer | Supported | `qms/workflow.py` (`RELEASE`: verified build, contents, anomalies, QA's signed authorisation); `Deployment` register | For software, transfer is the authorised release and its deployment. |
 | 7.3.9 | Design changes: significance, review, verification, validation, approval; records | Supported | `CHANGE_REQUEST` (impact analysis, significance and notification decision with rationale, risk file check, independent approval); hazards linked | |
 | 7.3.10 | Design and development file | Supported | `qms/techfile.py` (`gather`) | The technical file build includes design records, changes and the release history. |
 | 7.4.1 | Purchasing process; supplier selection, monitoring and re-evaluation; records | Partial | `Supplier` (signed evaluations, re-evaluation dates, overdue flags) | Supplier performance (nonconformities, complaints) is not linked to the supplier. **Phase 7.** |
 | 7.4.2 | Purchasing information; agreement to notify changes | Partial | `Supplier` free-text fields | **Phase 7:** structured purchasing requirements. |
 | 7.4.3 | Verification of purchased product | Supported | `SoupItem.verification`, `verified_on`; technical file completeness check | For software, the purchased product is SOUP and services. |
-| 7.5.1 | Control of production and service provision; record per batch; release | Not covered | — | In scope: for software this is the build and release record. **Phase 2.** |
+| 7.5.1 | Control of production and service provision; record per batch; release | Supported | Software Release record (version, build, checksum, verification evidence, instructions for use version, authorisation) | For software, the Release record is the production record. |
 | 7.5.2 | Cleanliness of product | Excluded | — | Physical product. Justify in the quality manual. |
-| 7.5.3 | Installation activities | Excluded | — | Unless the device is installed at sites; deployment is covered by the Phase 2 deployment register. |
+| 7.5.3 | Installation activities | Excluded | — | Unless the device is installed at sites; deployments are recorded in the deployment register. |
 | 7.5.4 | Servicing activities | Excluded | — | Software maintenance is covered by Problem Reports and Change Requests. |
 | 7.5.5 | Particular requirements for sterile devices | Excluded | — | |
 | 7.5.6 | Validation of production and service processes, including software used in them | Partial | `qms/validation.py`, `run_oq` (eQMS itself) | Build and deployment tools are not registered or validated. **Phase 5.** |
 | 7.5.7 | Sterilisation and sterile barrier validation | Excluded | — | |
-| 7.5.8 | Identification, including UDI | Partial | `Device.basic_udi_di`; `software_version` on records | No UDI-DI per software version. **Phase 2.** |
-| 7.5.9 | Traceability | Partial | `qms/models/core.py` (`RecordLink`); `software_item` on records, hazards and SOUP | No record of which sites run which version. **Phase 2:** deployment register. |
+| 7.5.8 | Identification, including UDI | Supported | `Device.basic_udi_di`; `Record.udi_di` on each release (required when the device has a Basic UDI-DI); `software_version` on records | |
+| 7.5.9 | Traceability | Supported | `RecordLink` (`includes` from a release to its CRs and PRs); `Deployment` (site, release, dates); sites running an affected version on Field Safety Notices | |
 | 7.5.10 | Customer property | Organisational | — | Protecting customer data is handled under UK GDPR. |
 | 7.5.11 | Preservation of product | Excluded | — | Physical packaging and storage. |
 | 7.6 | Control of monitoring and measuring equipment, including validation of software used for it | Not covered | — | For software: test and monitoring tools. **Phase 5:** covered by the register of software used in the QMS. |
@@ -121,7 +121,7 @@ root and name the class or function rather than a line number, so they stay vali
 | 8.2.3 | Reporting to regulatory authorities | Partial | `INCIDENT` workflow; `config/settings.py` (`QMS_VIGILANCE_DEADLINES`); `Record.report_due` | Reportability, deadlines and references are modelled for the MHRA only. **Phase 8:** UK, EU and US submissions. |
 | 8.2.4 | Internal audit: programme, objectivity, records, follow-up | Supported | `AuditProgrammeItem`; `services.generate_planned_audits`; `_auditor_independent`; `_audit_findings_followed_up` | Audits are scoped to a device; QMS-wide audits come with Phase 4. |
 | 8.2.5 | Monitoring and measurement of processes | Partial | PMS schedules; quality objectives | No process measures. **Phases 5 and 6.** |
-| 8.2.6 | Monitoring and measurement of product; release only when complete; identity of the person authorising release | Partial | Signed record steps | No product release authorisation. **Phase 2.** |
+| 8.2.6 | Monitoring and measurement of product; release only when complete; identity of the person authorising release | Supported | Release authorisation: contents verified, anomalies listed, QA signature independent of the author | |
 | 8.3.1 | Control of nonconforming product | Supported | `NONCONFORMANCE` workflow; `nc_disposition` | Segregation of physical product is out of scope. |
 | 8.3.2 | Actions before delivery, concessions | Supported | `_concession_justified`; QA signature on disposition | |
 | 8.3.3 | Actions after delivery; advisory notices | Supported | `FIELD_SAFETY` workflow (approve, issue with reference, close; signed) | |
@@ -135,9 +135,8 @@ root and name the class or function rather than a line number, so they stay vali
 
 ## Summary
 
-- **Supported:** post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, validation, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
+- **Supported:** software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, validation, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
 - **Partial or not covered**, by phase of the [implementation plan](iso13485-implementation-plan.md):
-  - Phase 2: software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6).
   - Phase 3: design traceability (7.3.4, 7.3.6).
   - Phase 4: QMS-wide changes and management review (4.1.4, 5.4.2, 5.6.1, 5.6.2).
   - Phase 5: processes, infrastructure, software used in the QMS, monitoring tools (4.1.2, 4.1.3, 4.1.6, 6.3, 7.5.6, 7.6).
@@ -155,11 +154,11 @@ root and name the class or function rather than a line number, so they stay vali
 | ISO 14971 4.3: competence of people doing risk management | Supported | `CompetenceRecord` per role |
 | DCB0129: Clinical Safety Officer approves the clinical risk of each hazard | Supported | `services.signoff_hazard` (*Clinical safety review*) required before `accept_hazard`; a different person accepts |
 | IEC 62304 5.1–5.7, 6, 8, 9 | Supported | Design records, Change Requests, Problem Reports, SOUP list with verification, release history in the technical file |
-| IEC 62304 5.8 software release (known anomalies, archive) | Not covered | **Phase 2:** Release record |
+| IEC 62304 5.8 software release (known anomalies, archive) | Supported | Software Release record; build reference and checksum identify the archived artifact |
 | UK MDR 2002 Annex I (Essential Requirements) / EU MDR Annex I (GSPR) | Supported | `ConformityRequirement` checklist per device, technical file section 4, completeness checks |
 | UK MDR 2002 vigilance and field safety corrective actions | Supported | Incident (MHRA reference and deadlines) and Field Safety Notice records; Regulatory affairs role |
 | EU MDR Art. 15 PRRC; UK Responsible Person | Supported | `Appointment` signed by top management; competence in `CompetenceRecord` |
 | EU MDR vigilance (Art. 87), trend reporting (Art. 88), PMSR / PSUR (Art. 85, 86) | Not covered | **Phases 6 and 8** |
 | FDA 21 CFR 803 medical device reporting | Not covered | **Phase 8** |
-| EN ISO 13485 Annex ZA / ZB (relationship to EU MDR / IVDR) | Partial | GSPR checklist, PRRC appointment and Basic UDI-DI are covered; EU-specific reporting and UDI-DI per version are not (Phases 2 and 8) |
+| EN ISO 13485 Annex ZA / ZB (relationship to EU MDR / IVDR) | Partial | GSPR checklist, PRRC appointment, Basic UDI-DI and UDI-DI per release are covered; EU-specific reporting is not (Phase 8) |
 | UK GDPR Art. 35 DPIA; Art. 37 DPO | Organisational | The DPIA is a controlled document; the DPO is appointed outside SAMD_QMS |

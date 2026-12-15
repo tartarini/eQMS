@@ -10,10 +10,10 @@ from . import conformity, services
 from . import workflow as wf
 from .access import (accessible_devices, current_device, form_page, qms_member, require_access,
                      run, scope)
-from .forms import (AppointmentForm, AppointmentSignForm, AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
+from .forms import (AppointmentForm, DeploymentForm, AppointmentSignForm, AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
                     ConformityRequirementForm, ObjectiveReviewForm, QualityObjectiveForm,
                     RetentionDecisionForm, TrainingEffectivenessForm)
-from .models import (Appointment, AuditEvent, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
+from .models import (Appointment, AuditEvent, Deployment, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
                      Device, QualityObjective, RetentionDecision, Signature, TrainingAssignment)
 
 
@@ -315,6 +315,40 @@ def retention(request):
 
 
 # --- conformity checklist -------------------------------------------------------------------
+
+# --- software releases and deployments -------------------------------------------------------
+
+@qms_member
+def deployments(request, code):
+    """Authorised releases of a device and where each runs (ISO 13485 7.5.8, 7.5.9)."""
+    device = get_object_or_404(Device, code=code)
+    require_access(request, device)
+    form = DeploymentForm(request.POST or None, device=device)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Deployment recorded."):
+            return redirect("qms:deployments", code=code)
+    rows = device.deployments.select_related("release")
+    return render(request, "qms/deployments.html", {
+        "device": device, "form": form,
+        "active": [d for d in rows if d.active],
+        "retired": [d for d in rows if not d.active],
+        "releases": device.records.filter(record_type=wf.RELEASE).order_by("-created_at"),
+    })
+
+
+@qms_member
+def deployment_edit(request, pk):
+    obj = get_object_or_404(Deployment.objects.select_related("device"), pk=pk)
+    require_access(request, obj.device)
+    form = DeploymentForm(request.POST or None, instance=obj, device=obj.device)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:deployments", code=obj.device.code)
+    return form_page(request, form, f"Edit deployment at {obj.site}",
+                     reverse("qms:deployments", args=[obj.device.code]),
+                     intro="Set Retired on when the site stops running this release, for example "
+                           "after an upgrade (record the new release as its own deployment).")
+
 
 @qms_member
 def conformity_checklist(request, code):

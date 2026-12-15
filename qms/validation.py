@@ -881,6 +881,24 @@ REQUIREMENTS = [
      ["test_pms_qms.PmsToQmsTests.test_harm_or_high_severity_needs_the_risk_register_review",
       "test_pms_qms.PmsToQmsTests.test_closed_reports_come_under_retention"],
      []),
+    ("URS-151", "Records", "A Software Release records the version, build and artifact checksum, "
+     "the Change Requests and Problem Reports it includes (each verified first), its "
+     "verification evidence, instructions for use version and known residual anomalies naming "
+     "every open Problem Report it doesn't fix, and the UDI-DI when the device has a Basic "
+     "UDI-DI. QA other than the author authorises it with a signature.", "H",
+     ["test_software_release.SoftwareReleaseTests.test_refs_and_contents_must_be_verified_before_the_release_is",
+      "test_software_release.SoftwareReleaseTests.test_qa_authorises_independently_with_a_signature",
+      "test_software_release.SoftwareReleaseTests.test_open_problem_reports_must_be_named_as_known_anomalies",
+      "test_software_release.SoftwareReleaseTests.test_a_device_with_a_basic_udi_di_needs_the_release_udi_di"],
+     []),
+    ("URS-152", "Devices", "Deployments record which site runs which authorised release of a "
+     "device, from when and until when. A field safety notice lists the sites running the "
+     "affected version; the technical file lists authorised releases and warns when the current "
+     "version has none.", "M",
+     ["test_software_release.SoftwareReleaseTests.test_only_authorised_releases_of_the_device_are_deployed",
+      "test_software_release.SoftwareReleaseTests.test_a_field_safety_notice_lists_the_sites_running_the_affected_version",
+      "test_software_release.SoftwareReleaseTests.test_pages_and_technical_file"],
+     []),
 ]
 
 

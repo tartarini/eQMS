@@ -51,6 +51,9 @@ MANAGEMENT_REVIEW = "management_review"    # ISO 13485 5.6
 NONCONFORMANCE = "nonconformance"          # ISO 13485 8.3
 DESIGN_CONTROL = "design_control"          # ISO 13485 7.3.3 to 7.3.5
 FIELD_SAFETY = "field_safety"              # ISO 13485 7.2.3, 8.3.3: advisory notices / FSCA
+# Software release (ISO 13485 7.3.8 transfer, 7.5.1 production record, 8.2.6 release
+# authorisation; IEC 62304 5.8). For a software device this is the production record.
+RELEASE = "release"
 
 RECORD_TYPES = [
     (PROBLEM_REPORT, "Problem Report"),
@@ -64,6 +67,7 @@ RECORD_TYPES = [
     (NONCONFORMANCE, "Nonconforming Product"),
     (DESIGN_CONTROL, "Design Control"),
     (FIELD_SAFETY, "Field Safety Notice"),
+    (RELEASE, "Software Release"),
 ]
 
 REF_PREFIX = {
@@ -78,6 +82,7 @@ REF_PREFIX = {
     NONCONFORMANCE: "NC",
     DESIGN_CONTROL: "DES",
     FIELD_SAFETY: "FSN",
+    RELEASE: "REL",
 }
 
 # Dispositions of nonconforming product (ISO 13485 8.3.2). "Pending" is not a disposition.
@@ -168,6 +173,11 @@ TYPE_FIELDS = {
     ],
 }
 
+TYPE_FIELDS[RELEASE] = [
+    "software_version", "build_reference", "artifact_checksum", "udi_di", "ifu_version",
+    "verification_evidence", "known_anomalies", "resolution",
+]
+
 # Statuses in which a record is locked against further edits.
 TERMINAL_STATES = {"closed", "rejected", "done"}
 
@@ -237,6 +247,46 @@ def _design_vv_evidence(record):
     if not record.software_version.strip():
         return ("Design verification and validation need the software version they were done "
                 "on: fill in 'Software version'.")
+    return None
+
+
+# What an included record must have reached before a release can be verified.
+RELEASE_READY = {CHANGE_REQUEST: ("verified", "closed"),
+                 PROBLEM_REPORT: ("verification", "released", "closed")}
+
+
+def _release_contents_ready(record):
+    """ISO 13485 7.3.8, IEC 62304 5.8.1: everything in the release is verified."""
+    not_ready = [link.target.ref for link in record.outgoing_links.filter(
+        link_type="includes").select_related("target")
+        if link.target.status not in RELEASE_READY.get(link.target.record_type, ("closed",))]
+    if not_ready:
+        return ("Everything included in a release must be verified first: "
+                + ", ".join(not_ready) + ".")
+    return None
+
+
+def _release_anomalies_listed(record):
+    """IEC 62304 5.8.2, 5.8.3: known residual anomalies are documented and evaluated. Every
+    open Problem Report on the device that the release doesn't fix is named, with why it is
+    acceptable."""
+    from .models import Record
+    included = set(record.outgoing_links.filter(link_type="includes")
+                   .values_list("target_id", flat=True))
+    open_prs = (Record.objects.filter(device=record.device, record_type=PROBLEM_REPORT)
+                .exclude(status__in=TERMINAL_STATES).exclude(pk__in=included)
+                .exclude(status="released").order_by("ref"))
+    missing = [pr.ref for pr in open_prs if pr.ref not in record.known_anomalies]
+    if missing:
+        return ("Name each open Problem Report under 'Known residual anomalies', with why it is "
+                "acceptable: " + ", ".join(missing) + ".")
+    return None
+
+
+def _release_udi(record):
+    """ISO 13485 7.5.8: a device with a Basic UDI-DI gives each release its UDI-DI."""
+    if record.device.basic_udi_di and not record.udi_di.strip():
+        return "The device has a Basic UDI-DI: give this release its UDI-DI."
     return None
 
 
@@ -461,6 +511,25 @@ WORKFLOWS = {
                        required=("verification_evidence", "resolution")),
             Transition("reject", "Reject (no field action)", ("draft",), "rejected",
                        roles=(REGULATORY, QA), signature="Approval", comment_required=True),
+        ],
+    },
+    # A software release: what was built, from which changes, how it was verified, the
+    # anomalies it ships with, and QA's signed authorisation (the "closed" state is released).
+    RELEASE: {
+        "states": ["draft", "verified", "closed", "rejected"],
+        "initial": "draft",
+        "transitions": [
+            Transition("verify", "Mark verified", ("draft",), "verified",
+                       required=("software_version", "build_reference", "artifact_checksum",
+                                 "verification_evidence"),
+                       checks=(_release_contents_ready,)),
+            Transition("authorise", "Authorise release", ("verified",), "closed", roles=(QA,),
+                       signature="Release authorisation", independent=True,
+                       required=("ifu_version", "known_anomalies"),
+                       checks=(_release_contents_ready, _release_anomalies_listed,
+                               _release_udi)),
+            Transition("reject", "Withdraw (not released)", ("draft", "verified"), "rejected",
+                       roles=(QA,), signature="Approval", comment_required=True),
         ],
     },
 }
