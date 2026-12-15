@@ -2,7 +2,7 @@
 {% load qms_help %}
 {% block title %}{{ record.ref }} – {{ product_name }}{% endblock %}
 {% block content %}
-<p class="muted small"><a href="{% url 'qms:device_detail' record.device.code %}">{{ record.device.name }}</a> · {{ record.type_label }}</p>
+<p class="muted small">{% if record.device %}<a href="{% url 'qms:device_detail' record.device.code %}">{{ record.device.name }}</a>{% else %}Whole QMS{% endif %} · {{ record.type_label }}</p>
 <h1>{{ record.ref }} · {{ record.title }}</h1>
 <div class="stepper">
   {% for s, label in states %}<span class="{% if s == record.status %}current{% endif %}">{{ label }}</span>{% endfor %}
@@ -57,6 +57,14 @@
       </form>
       {% endif %}
     </div>
+
+    {% if review_pack %}
+    <div class="panel">
+      <h2 style="margin-top:0">Review input pack {% if review_pack.frozen %}<span class="badge done">frozen</span>{% else %}<span class="badge warn">preview</span>{% endif %}</h2>
+      <p class="small muted">{% if review_pack.frozen %}Compiled from the QMS when the review was recorded as held, and kept unchanged.{% else %}What the QMS holds now. It is compiled and frozen on this record when QA records the review as held.{% endif %} ISO 13485 5.6.2.</p>
+      <pre style="white-space:pre-wrap;font-size:13px">{{ review_pack.text }}</pre>
+    </div>
+    {% endif %}
 
     {% if sites is not None %}
     <div class="panel">

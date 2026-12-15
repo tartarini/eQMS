@@ -122,7 +122,14 @@ def record_form_class(record_type: str):
     field_names = ["device", "title", "description", "owner"] + wf.TYPE_FIELDS[record_type]
     form = forms.modelform_factory(Record, form=RecordFormBase, fields=field_names,
                                    widgets=_widgets(field_names))
-    form.base_fields["device"].queryset = Device.objects.filter(active=True)
+    device = form.base_fields["device"]
+    device.queryset = Device.objects.filter(active=True)
+    # Only some records may be about the whole QMS rather than one device.
+    device.required = record_type not in wf.QMS_SCOPE_TYPES
+    if not device.required:
+        device.empty_label = "Whole QMS (no device)"
+        device.help_text = ("The device this record is about, or Whole QMS for a record about "
+                            "the QMS itself.")
     return form
 
 
@@ -615,8 +622,12 @@ class ObjectiveReviewForm(forms.Form):
 class AuditProgrammeItemForm(DeviceScopedForm, forms.ModelForm):
     class Meta:
         model = AuditProgrammeItem
-        fields = ["device", "area", "scope", "interval_months", "next_due", "active"]
+        fields = ["kind", "device", "area", "scope", "interval_months", "next_due", "active"]
         widgets = _widgets(fields)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["device"].empty_label = "Whole QMS (no device)"
 
 
 class CompetenceRecordForm(DeviceScopedForm, forms.ModelForm):

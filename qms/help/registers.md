@@ -5,7 +5,7 @@
 | Register | Standard | Who signs |
 | --- | --- | --- |
 | Quality objectives | ISO 13485 5.4.1 | QA or Top management |
-| Internal audit programme | ISO 13485 8.2.4 | QA plans it; audits run as Internal Audit records |
+| Audit and review programme | ISO 13485 8.2.4, 5.6.1 | QA plans it; audits and reviews run as Internal Audit and Management Review records |
 | Competence and training effectiveness | ISO 13485 6.2 | QA, never for themselves |
 | Appointments | ISO 13485 5.5.2; EU MDR Art. 15 | Top management, never their own |
 | Retention decisions | ISO 13485 4.2.4, 4.2.5 | QA |
@@ -23,7 +23,9 @@ Retiring an objective locks it.
 
 ## Internal audit programme
 
-Each line of the programme is a process audited at a planned interval: for example *Design and development* every 12 months, *Complaint handling* every 6. QA adds and edits the lines.
+Each line of the programme is a process audited at a planned interval: for example *Design and development* every 12 months, *Complaint handling* every 6. A line can also be a **management review** held at planned intervals (ISO 13485 5.6.1). Each line is for one device or the **whole QMS**. QA adds and edits the lines.
+
+A management review line raises a Management Review record in the same way, 30 days before it is due.
 
 An Internal Audit record is raised automatically 30 days before each audit is due, with the scope and planned date filled in, and the next due date moves on by the interval. No second audit is raised while one is still open. Run the audit from its record: the lead auditor may not be the auditee, the report records the **Audit findings**, and an audit with nonconformities can only be closed once it is linked to a CAPA.
 

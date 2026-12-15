@@ -134,6 +134,8 @@ def perform_transition(record: Record, name: str, user, comment: str = "",
             raise TransitionError(errors)
 
         from_status = record.status
+        for effect in transition.effects:
+            effect(record)
         if transition.signature:
             sign(record, user, password, transition.signature, from_status=from_status,
                  to_status=transition.target, transition=transition.name, comment=comment)
@@ -697,18 +699,25 @@ def generate_planned_audits(today: date = None, horizon_days: int = None) -> lis
     horizon = today + timedelta(days=horizon_days if horizon_days is not None
                                 else settings.QMS_AUDIT_HORIZON_DAYS)
     created = []
-    for item in AuditProgrammeItem.objects.filter(active=True, device__active=True,
-                                                  next_due__lte=horizon):
+    from django.db.models import Q
+    for item in AuditProgrammeItem.objects.filter(
+            Q(device__isnull=True) | Q(device__active=True), active=True, next_due__lte=horizon):
         with transaction.atomic():
             item = AuditProgrammeItem.objects.select_for_update().get(pk=item.pk)
             if item.audits.exclude(status__in=wf.TERMINAL_STATES).exists():
                 continue
             due = item.next_due
-            created.append(Record.objects.create(
-                record_type=wf.INTERNAL_AUDIT, device=item.device,
-                title=f"Internal audit: {item.area} – due {due:%d %b %Y}",
-                audit_scope=item.scope, planned_date=due, audit_programme=item,
-            ))
+            if item.kind == wf.MANAGEMENT_REVIEW:
+                created.append(Record.objects.create(
+                    record_type=wf.MANAGEMENT_REVIEW, device=item.device,
+                    title=f"Management review: {item.area} – due {due:%d %b %Y}",
+                    description=item.scope, planned_date=due, audit_programme=item))
+            else:
+                created.append(Record.objects.create(
+                    record_type=wf.INTERNAL_AUDIT, device=item.device,
+                    title=f"Internal audit: {item.area} – due {due:%d %b %Y}",
+                    audit_scope=item.scope, planned_date=due, audit_programme=item,
+                ))
             item.next_due = add_months(due, item.interval_months)
             item.save()
     return created

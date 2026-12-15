@@ -55,6 +55,11 @@ FIELD_SAFETY = "field_safety"              # ISO 13485 7.2.3, 8.3.3: advisory no
 # authorisation; IEC 62304 5.8). For a software device this is the production record.
 RELEASE = "release"
 
+# Record types that may apply to the whole QMS rather than one device (no device): changes to
+# QMS processes (ISO 13485 4.1.4, 5.4.2), QMS-wide management reviews (5.6), audits (8.2.4) and
+# the CAPAs that come out of them (8.5).
+QMS_SCOPE_TYPES = (MANAGEMENT_REVIEW, INTERNAL_AUDIT, CHANGE_REQUEST, CAPA)
+
 RECORD_TYPES = [
     (PROBLEM_REPORT, "Problem Report"),
     (COMPLAINT, "Complaint"),
@@ -144,7 +149,8 @@ TYPE_FIELDS = {
         "verification_evidence", "effectiveness_due", "resolution",
     ],
     CHANGE_REQUEST: [
-        "software_item", "soup_involved", "hazards", "impact_analysis", "change_significance",
+        "software_item", "soup_involved", "hazards", "impact_analysis", "qms_impact",
+        "device_impact", "change_significance",
         "notify_regulator", "significance_rationale", "risk_file_updated",
         "verification_evidence", "fix_version",
     ],
@@ -194,6 +200,9 @@ class Transition:
     comment_required: bool = False
     independent: bool = False
     checks: tuple = field(default_factory=tuple)
+    # Callables run on the record just before it moves (and before any signature is applied),
+    # e.g. freezing the management review input pack.
+    effects: tuple = field(default_factory=tuple)
 
 
 # --- extra checks -----------------------------------------------------------
@@ -318,6 +327,24 @@ def _design_traced(record):
     return None
 
 
+def _change_scope_complete(record):
+    """A device change names the software item it changes; a change to the QMS itself states
+    its impact on the QMS and on the devices (ISO 13485 4.1.4, 5.4.2)."""
+    if record.device_id is not None:
+        return None if record.software_item.strip() else "'Software item' must be filled in."
+    missing = [label for name, label in (("qms_impact", "Impact on the QMS"),
+                                         ("device_impact", "Impact on devices"))
+               if not getattr(record, name).strip()]
+    if missing:
+        return "A QMS change needs " + " and ".join(f"'{m}'" for m in missing) + " filled in."
+    return None
+
+
+def _compile_review_inputs(record):
+    from .review_inputs import compile_pack
+    compile_pack(record)
+
+
 def _linked_to(record, types, link_types=("escalated_to", "triggered")):
     return record.outgoing_links.filter(link_type__in=link_types,
                                         target__record_type__in=types).exists()
@@ -437,9 +464,10 @@ WORKFLOWS = {
             Transition("analyse", "Start impact analysis", ("proposed",), "impact_analysis"),
             Transition("approve", "Approve change", ("impact_analysis",), "approved", roles=(QA,),
                        signature="Approval", independent=True,
-                       required=("software_item", "impact_analysis", "change_significance",
+                       required=("impact_analysis", "change_significance",
                                  "notify_regulator", "significance_rationale",
-                                 "risk_file_updated")),
+                                 "risk_file_updated"),
+                       checks=(_change_scope_complete,)),
             Transition("implement", "Mark implemented", ("approved",), "implemented"),
             Transition("verify", "Mark verified", ("implemented",), "verified",
                        required=("verification_evidence",)),
@@ -481,7 +509,8 @@ WORKFLOWS = {
         "initial": "planned",
         "transitions": [
             Transition("hold", "Record review held", ("planned",), "held", roles=(QA,),
-                       required=("planned_date", "attendees", "review_inputs")),
+                       required=("planned_date", "attendees", "review_inputs"),
+                       effects=(_compile_review_inputs,)),
             Transition("close", "Record outputs and close", ("held",), "closed",
                        roles=(TOP_MANAGEMENT,), signature="Management review approval",
                        required=("resolution", "resource_needs", "actions_raised"),

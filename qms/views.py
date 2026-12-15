@@ -35,7 +35,8 @@ def dashboard(request):
 @qms_member
 def _dashboard(request):
     device = current_device(request)
-    open_records = scope(Record.objects.exclude(status__in=wf.TERMINAL_STATES), request)
+    open_records = scope(Record.objects.exclude(status__in=wf.TERMINAL_STATES), request,
+                         allow_shared=True)
     counts = Counter(open_records.values_list("record_type", flat=True))
     by_type = [(code, label, counts.get(code, 0)) for code, label in wf.RECORD_TYPES]
     with_deadline = [r for r in open_records.filter(
@@ -74,7 +75,7 @@ def _dashboard(request):
 
 @qms_member
 def record_list(request):
-    records = scope(Record.objects.select_related("owner", "device"), request)
+    records = scope(Record.objects.select_related("owner", "device"), request, allow_shared=True)
     record_type = request.GET.get("type", "")
     status = request.GET.get("status", "open")
     q = request.GET.get("q", "").strip()
@@ -163,7 +164,18 @@ def record_detail(request, ref):
         "risk_controls": record.risk_controls.select_related("hazard"),
         "pms_reports": list(record.pms_reports.all()),
         "sites": _sites_for(record),
+        "review_pack": _review_pack(record),
     })
+
+
+def _review_pack(record):
+    """The management review input pack: frozen once held, a live preview before (5.6.2)."""
+    if record.record_type != wf.MANAGEMENT_REVIEW:
+        return None
+    if record.review_input_pack:
+        return {"text": record.review_input_pack, "frozen": True}
+    from .review_inputs import build_pack
+    return {"text": build_pack(record), "frozen": False}
 
 
 def _sites_for(record):

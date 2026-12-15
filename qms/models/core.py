@@ -237,7 +237,8 @@ AUDITED_FIELDS = [
     "nc_disposition", "concession_justification", "design_element", "acceptance_criteria",
     "capa_type", "no_investigation_reason", "audit_findings", "actions_raised", "fsca_action",
     "fsca_recipients", "issued_on", "audit_programme_id", "change_significance",
-    "notify_regulator", "significance_rationale", "build_reference", "artifact_checksum", "udi_di",
+    "notify_regulator", "significance_rationale", "qms_impact", "device_impact",
+    "review_input_pack", "build_reference", "artifact_checksum", "udi_di",
     "ifu_version", "known_anomalies",
 ]
 
@@ -253,8 +254,13 @@ class Record(models.Model):
 
     ref = models.CharField(max_length=20, unique=True, editable=False)
     record_type = models.CharField(max_length=30, choices=wf.RECORD_TYPES)
-    device = models.ForeignKey("Device", on_delete=models.PROTECT, related_name="records",
-                               help_text="The medical device this record is about.")
+    device = models.ForeignKey("Device", null=True, blank=True, on_delete=models.PROTECT,
+                               related_name="records",
+                               help_text="The medical device this record is about. Left empty "
+                                         "for a record about the whole QMS.")
+    SCOPES = [("device", "Device"), ("qms", "Whole QMS")]
+    scope = models.CharField(max_length=10, choices=SCOPES, default="device", editable=False,
+                             help_text="Set from the device: no device means the whole QMS.")
     status = models.CharField(max_length=30, choices=wf.state_choices(), editable=False)
     title = models.CharField(max_length=200)
     description = models.TextField(
@@ -347,6 +353,19 @@ class Record(models.Model):
         help_text="The measurable criteria the design must meet, or the requirements it must "
                   "satisfy.")
 
+    # A change to the QMS itself (4.1.4, 5.4.2)
+    qms_impact = models.TextField(
+        "Impact on the QMS", blank=True,
+        help_text="For a change to the QMS itself: the processes, procedures and records it "
+                  "affects, and how the QMS stays effective during the change.")
+    device_impact = models.TextField(
+        "Impact on devices", blank=True,
+        help_text="For a change to the QMS itself: its effect on the devices and their "
+                  "technical files, or why there is none.")
+
+    # Management review input pack (5.6.2), frozen when the review is held
+    review_input_pack = models.TextField("Review input pack", blank=True, editable=False)
+
     # Significance of a change (7.3.9), decided before the change is approved
     change_significance = models.CharField(
         "Change significance", max_length=20, blank=True, choices=wf.CHANGE_SIGNIFICANCE,
@@ -427,6 +446,15 @@ class Record(models.Model):
     # --- derived values ---------------------------------------------------
 
     @property
+    def device_code(self):
+        """The device's code, or QMS for a record about the whole QMS."""
+        return self.device.code if self.device_id else "QMS"
+
+    @property
+    def device_label(self):
+        return self.device.name if self.device_id else "Whole QMS"
+
+    @property
     def type_label(self):
         return dict(wf.RECORD_TYPES)[self.record_type]
 
@@ -478,6 +506,9 @@ class Record(models.Model):
 
     def save(self, *args, _via_workflow=False, **kwargs):
         from .. import notifications
+        if self.device_id is None and self.record_type not in wf.QMS_SCOPE_TYPES:
+            raise ValidationError({"device": f"A {self.type_label} must belong to a device."})
+        self.scope = "qms" if self.device_id is None else "device"
         creating = self.pk is None
         if creating:
             self.status = wf.initial_state(self.record_type)

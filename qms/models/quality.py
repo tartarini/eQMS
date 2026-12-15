@@ -89,15 +89,20 @@ class QualityObjective(AuditedModel):
 
 
 class AuditProgrammeItem(AuditedModel):
-    """One line of the internal audit programme for a device (ISO 13485 8.2.4).
+    """One line of the audit and review programme: an internal audit of a process (ISO 13485
+    8.2.4) or a management review (5.6.1), at planned intervals, for a device or the whole QMS.
 
-    ``services.generate_planned_audits`` raises an Internal Audit record when the next audit
-    falls within ``QMS_AUDIT_HORIZON_DAYS``, and moves ``next_due`` on by the interval.
+    ``services.generate_planned_audits`` raises the Internal Audit or Management Review record
+    when the next one falls within ``QMS_AUDIT_HORIZON_DAYS``, and moves ``next_due`` on by the
+    interval.
     """
-    AUDITED = ["device_id", "area", "scope", "interval_months", "next_due", "active"]
+    KINDS = [(wf.INTERNAL_AUDIT, "Internal audit"), (wf.MANAGEMENT_REVIEW, "Management review")]
+    AUDITED = ["kind", "device_id", "area", "scope", "interval_months", "next_due", "active"]
 
-    device = models.ForeignKey("Device", on_delete=models.PROTECT,
-                               related_name="audit_programme")
+    kind = models.CharField(max_length=30, choices=KINDS, default=wf.INTERNAL_AUDIT)
+    device = models.ForeignKey("Device", null=True, blank=True, on_delete=models.PROTECT,
+                               related_name="audit_programme",
+                               help_text="Leave empty for the whole QMS.")
     area = models.CharField("Process or area", max_length=200,
                             help_text="The process audited, e.g. 'Design and development'.")
     scope = models.TextField(
@@ -113,7 +118,7 @@ class AuditProgrammeItem(AuditedModel):
         ordering = ["device__code", "next_due", "area"]
 
     def __str__(self):
-        return f"{self.device.code}: {self.area}"
+        return f"{self.device.code if self.device_id else 'QMS'}: {self.area}"
 
     @property
     def audit_ref(self):
