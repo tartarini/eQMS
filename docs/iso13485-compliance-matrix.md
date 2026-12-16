@@ -1,7 +1,7 @@
 # ISO 13485:2016 clauses 4–8: application coverage matrix
 
 Standard: BS EN ISO 13485:2016+A11:2021 (annotated copy supplied by the user).
-Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 4 of the
+Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 5 of the
 [implementation plan](iso13485-implementation-plan.md). Each remaining gap names the phase of that
 plan that closes it.
 
@@ -33,11 +33,11 @@ root and name the class or function rather than a line number, so they stay vali
 | Clause | Requirement (summary) | Status | Evidence | Notes / gap |
 |---|---|---|---|---|
 | 4.1.1 | Document the QMS and maintain its effectiveness; document the roles the organisation undertakes (manufacturer, authorised representative, importer, distributor) | Supported | `qms/models/documents.py` (`Document`); `qms/models/organisation.py` (`OPERATOR_ROLES`); `qms/models/devices.py` (`Device.operator_roles`) | Roles recorded per device and on the organisation profile. |
-| 4.1.2 | Determine the QMS processes and their application; risk-based approach to their control; their sequence and interaction | Not covered | — | No model of QMS processes; process descriptions are documents only. **Phase 5:** process register. |
-| 4.1.3 | For each process: criteria and methods, resources, monitoring and measurement, actions to achieve planned results, records | Partial | Quality records and registers | Records exist, but nothing ties criteria or measures to a process. **Phases 5 and 6.** |
+| 4.1.2 | Determine the QMS processes and their application; risk-based approach to their control; their sequence and interaction | Supported | `qms/models/registers.py` (`QmsProcess`: owner, inputs, outputs, sequence and interaction, procedures, risk); Registers → QMS processes | |
+| 4.1.3 | For each process: criteria and methods, resources, monitoring and measurement, actions to achieve planned results, records | Partial | `QmsProcess` (controls, measures, linked quality objectives, audit programme lines) | Measures are text and objectives; computed process data comes with Phase 6. |
 | 4.1.4 | Changes to QMS processes: evaluate their impact on the QMS and on devices, control them | Supported | `CHANGE_REQUEST` with no device (`QMS_SCOPE_TYPES`); `_change_scope_complete` (impact on the QMS and on devices before approval); document revisions authorised by the change | |
 | 4.1.5 | Outsourced processes: monitor, ensure control, retain responsibility, written quality agreements | Partial | `qms/models/suppliers.py` (`Supplier`, signed evaluations, re-evaluation dates) | Quality agreements are not records. **Phase 7.** |
-| 4.1.6 | Document and validate software used in the QMS, proportionate to risk, before first use and after change | Partial | `qms/validation.py` (`REQUIREMENTS`); `qms/test_validation.py` (unique IDs, cited tests exist); `run_oq` command | eQMS supplies its own OQ evidence. Other software used in the QMS (GitHub, CI, e-signature tools) has no validation register. OQ evidence must be re-run and signed for each release. **Phase 5:** register of software used in the QMS. |
+| 4.1.6 | Document and validate software used in the QMS, proportionate to risk, before first use and after change | Supported | `QmsSoftware` (intended use, risk, validation approach, revalidation triggers; QA's signed validation per version; flagged when the version changes); `qms/validation.py` and `run_oq` for eQMS itself | |
 | 4.2.1 | QMS documentation includes quality policy, objectives, quality manual, procedures, records | Supported | `qms/models/quality.py` (`QualityObjective`); `qms/models/documents.py` (`DOC_TYPES`: POL, SOP, …) | Objectives are a register with measure, target and signed reviews. The policy and manual are controlled documents. |
 | 4.2.2 | Quality manual: scope and exclusions, procedures or references, process interaction, structure | Partial | As 4.2.1 | Stored as a document. The app does not enforce the required content. Exclusions to justify are listed under 7.5 below. |
 | 4.2.3 | Medical device file per device type or family | Supported | `qms/models/devices.py` (`TechnicalFileBuild`); `qms/techfile.py` (`gather`, `completeness_checks`, `approve_technical_file`) | Technical file build assembles documents, registers and a checksummed manifest. The completeness check lists gaps. |
@@ -71,7 +71,7 @@ root and name the class or function rather than a line number, so they stay vali
 |---|---|---|---|---|
 | 6.1 | Determine and provide resources | Organisational | — | |
 | 6.2 | Competence: determine necessary competence; training; evaluate effectiveness; awareness; records | Partial | `CompetenceRecord`; `services.assess_competence`; `TrainingAssignment`, `services.evaluate_training`; training matrix | Per-person evidence assessed by QA, never by the person; effectiveness evaluated by QA. Gaps: the competence each role requires is not defined, and only "read and understood" training on documents is recorded. **Phase 7.** |
-| 6.3 | Infrastructure: documented requirements; maintenance activities and intervals where they affect quality; records | Not covered | — | In scope: for a software device, infrastructure includes hosting, CI/CD, backups, monitoring and information systems. **Phase 5:** infrastructure register with signed maintenance records. |
+| 6.3 | Infrastructure: documented requirements; maintenance activities and intervals where they affect quality; records | Supported | `InfrastructureItem` (effect on quality, maintenance activity, interval, next due); `MaintenanceRecord` signed by the person who did it | |
 | 6.4 | Work environment and contamination control | Organisational | — | Physical environment. |
 
 ---
@@ -102,13 +102,13 @@ root and name the class or function rather than a line number, so they stay vali
 | 7.5.3 | Installation activities | Excluded | — | Unless the device is installed at sites; deployments are recorded in the deployment register. |
 | 7.5.4 | Servicing activities | Excluded | — | Software maintenance is covered by Problem Reports and Change Requests. |
 | 7.5.5 | Particular requirements for sterile devices | Excluded | — | |
-| 7.5.6 | Validation of production and service processes, including software used in them | Partial | `qms/validation.py`, `run_oq` (eQMS itself) | Build and deployment tools are not registered or validated. **Phase 5.** |
+| 7.5.6 | Validation of production and service processes, including software used in them | Supported | `QmsSoftware` with use "production and service provision" (build and deployment tools), validated by QA per version | |
 | 7.5.7 | Sterilisation and sterile barrier validation | Excluded | — | |
 | 7.5.8 | Identification, including UDI | Supported | `Device.basic_udi_di`; `Record.udi_di` on each release (required when the device has a Basic UDI-DI); `software_version` on records | |
 | 7.5.9 | Traceability | Supported | `RecordLink` (`includes` from a release to its CRs and PRs); `Deployment` (site, release, dates); sites running an affected version on Field Safety Notices | |
 | 7.5.10 | Customer property | Organisational | — | Protecting customer data is handled under UK GDPR. |
 | 7.5.11 | Preservation of product | Excluded | — | Physical packaging and storage. |
-| 7.6 | Control of monitoring and measuring equipment, including validation of software used for it | Not covered | — | For software: test and monitoring tools. **Phase 5:** covered by the register of software used in the QMS. |
+| 7.6 | Control of monitoring and measuring equipment, including validation of software used for it | Supported | `QmsSoftware` with use "monitoring and measurement" (test and monitoring tools), validated by QA per version | Physical measuring equipment is excluded for a software-only device. |
 
 ---
 
@@ -135,9 +135,9 @@ root and name the class or function rather than a line number, so they stay vali
 
 ## Summary
 
-- **Supported:** QMS-wide changes, audits and management reviews with a compiled input pack (4.1.4, 5.4.2, 5.6, 8.2.4), design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
+- **Supported:** process register, infrastructure maintenance and validation of software used in the QMS, production and monitoring (4.1.2, 4.1.6, 6.3, 7.5.6, 7.6), QMS-wide changes, audits and management reviews with a compiled input pack (4.1.4, 5.4.2, 5.6, 8.2.4), design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
 - **Partial or not covered**, by phase of the [implementation plan](iso13485-implementation-plan.md):
-  - Phase 5: processes, infrastructure, software used in the QMS, monitoring tools (4.1.2, 4.1.3, 4.1.6, 6.3, 7.5.6, 7.6).
+  - Phase 6: computed process measures (4.1.3).
   - Phase 6: data analysis and process monitoring (8.2.5, 8.4, 8.5.1).
   - Phase 7: suppliers and competence (4.1.5, 6.2, 7.4.1, 7.4.2).
   - Phase 8: regulatory reporting in the UK, EU and US (7.2.3, 8.2.3).

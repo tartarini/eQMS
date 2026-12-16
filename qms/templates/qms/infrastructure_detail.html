@@ -1,0 +1,39 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ i.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:infrastructure_list' %}">Infrastructure</a></p>
+<h1>{{ i.ref }} {{ i.name }}</h1>
+<p class="small muted">{{ i.get_category_display }} · next maintenance {% if i.overdue %}<span class="badge bad">{{ i.next_due|date:"d M Y" }}</span>{% else %}{{ i.next_due|date:"d M Y" }}{% endif %} · every {{ i.interval_months }} months</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Item</h2><a class="btn secondary" href="{% url 'qms:infrastructure_edit' i.ref %}">Edit</a></div>
+      <table>
+        <tr><th style="width:35%">Supplier</th><td>{{ i.supplier|default:"—" }}</td></tr>
+        <tr><th>Description</th><td style="white-space:pre-wrap">{{ i.description|default:"—" }}</td></tr>
+        <tr><th>Effect on quality</th><td style="white-space:pre-wrap">{{ i.quality_impact }}</td></tr>
+        <tr><th>Maintenance activity</th><td style="white-space:pre-wrap">{{ i.maintenance_activity }}</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Maintenance done</h2>
+      <table>
+        <tr><th>Date</th><th>Outcome</th><th>Details</th><th>By</th></tr>
+        {% for m in maintenance %}<tr><td>{{ m.performed_on|date:"d M Y" }}</td><td><span class="badge {% if m.outcome == 'ok' %}done{% elif m.outcome == 'issues' %}warn{% else %}bad{% endif %}">{{ m.get_outcome_display }}</span></td><td class="small" style="white-space:pre-wrap">{{ m.details }}</td><td class="small">{{ m.performed_by.get_full_name|default:m.performed_by.username }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="muted">None recorded.</td></tr>{% endfor %}
+      </table>
+    </div>
+    {% include "qms/_audit.html" %}
+  </div>
+  <div>
+    {% if i.active %}
+    <div class="panel">
+      <h2 style="margin-top:0">Record maintenance <span class="badge warn">signature</span></h2>
+      <p class="small muted">Signed by the person who did it. The next due date moves on by the interval.</p>
+      <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Sign maintenance record</button></form>
+    </div>
+    {% endif %}
+    {% include "qms/_signatures.html" %}
+  </div>
+</div>
+{% endblock %}

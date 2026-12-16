@@ -95,6 +95,18 @@ PAGE_HELP = {
     "competence_detail": ("registers", "competence"),
     "competence_edit": ("registers", "competence"),
     "training_evaluate": ("registers", "training-effectiveness"),
+    "process_list": ("registers", "qms-processes"),
+    "process_create": ("registers", "qms-processes"),
+    "process_detail": ("registers", "qms-processes"),
+    "process_edit": ("registers", "qms-processes"),
+    "infrastructure_list": ("registers", "infrastructure"),
+    "infrastructure_create": ("registers", "infrastructure"),
+    "infrastructure_detail": ("registers", "infrastructure"),
+    "infrastructure_edit": ("registers", "infrastructure"),
+    "software_list": ("registers", "software-used-in-the-qms"),
+    "software_create": ("registers", "software-used-in-the-qms"),
+    "software_detail": ("registers", "software-used-in-the-qms"),
+    "software_edit": ("registers", "software-used-in-the-qms"),
     "appointment_list": ("registers", "appointments"),
     "appointment_create": ("registers", "appointments"),
     "appointment_detail": ("registers", "appointments"),
@@ -710,6 +722,8 @@ FIELD_HELP = {
                      "interval."),
         "active": ("Active", "Untick to stop planning audits of this process. It stays in the "
                    "programme's history."),
+        "process": ("Process", "The QMS process audited, from the process register. Leave "
+                    "empty for a management review."),
     }),
     "competencerecord": ("registers", "Competence record fields", {
         "user": ("Person", "The person whose competence is recorded."),
@@ -764,6 +778,101 @@ FIELD_HELP = {
         "evidence": ("Evidence", "The controlled evidence: document numbers and sections, test "
                      "reports, records."),
     }),
+    "appointment": ("registers", "Appointment fields", {
+        "role": ("Role", "The organisation-wide role: management representative (ISO 13485 "
+                 "5.5.2), PRRC (EU MDR Art. 15) or UK Responsible Person."),
+        "user": ("Person appointed", "The person who takes on the role."),
+        "responsibilities": ("Responsibilities and authority", "What the person is responsible "
+                             "for and the authority they have, as the standard or regulation "
+                             "requires."),
+        "effective_from": ("Effective from", "The date the appointment takes effect, once "
+                           "signed by top management."),
+    }),
+    "appointmentsign": ("registers", "Appointment signature", {
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN to sign "
+                     "the appointment. Top management, and not the person appointed."),
+    }),
+    "deployment": ("devices", "Deployment fields", {
+        "release": ("Release", "An authorised Software Release of this device."),
+        "site": ("Site or deploying organisation", "Where the release runs, for example a "
+                 "hospital trust, a clinic or a hosted environment."),
+        "deployed_on": ("Deployed on", "The date the site started running this release."),
+        "retired_on": ("Retired on", "The date the site stopped running this release, for "
+                       "example after an upgrade. Leave empty while it runs."),
+        "notes": ("Notes", "Anything else worth knowing, such as the configuration in use."),
+    }),
+    "qmsprocess": ("registers", "QMS process fields", {
+        "name": ("Name", "The process, for example \"Complaint handling\" or \"Design and "
+                 "development\"."),
+        "owner": ("Owner", "The person accountable for the process and its performance."),
+        "purpose": ("Purpose", "What the process is for, in a sentence or two."),
+        "inputs": ("Inputs", "What the process starts from: information, records, requests."),
+        "outputs": ("Outputs", "What the process produces: records, decisions, products."),
+        "interactions": ("Sequence and interaction", "The processes before and after this one "
+                         "and what passes between them (ISO 13485 4.1.2 c)."),
+        "procedures": ("Procedures", "The QMS-wide controlled documents that describe the "
+                       "process."),
+        "controls": ("Criteria and controls", "How the process is controlled: approvals, "
+                     "checks, signatures, the records it keeps (4.1.3)."),
+        "measures": ("Monitoring and measures", "How the process's performance is monitored, "
+                     "for example the share of complaints closed within 30 days."),
+        "objectives": ("Quality objectives", "The quality objectives that measure this "
+                       "process."),
+        "risk": ("Risk", "How much harm a failure of the process could do to device safety "
+                 "and performance. Higher risk means tighter control and more frequent audit "
+                 "(risk-based approach, 4.1.2 b)."),
+        "active": ("Active", "Untick when the process is no longer part of the QMS. It stays "
+                   "in the register's history."),
+    }),
+    "infrastructureitem": ("registers", "Infrastructure fields", {
+        "name": ("Name", "The infrastructure item, for example \"Production VM\" or \"Backup "
+                 "storage\"."),
+        "category": ("Category", "The kind of infrastructure."),
+        "supplier": ("Supplier", "The supplier who provides it, if any, from the supplier "
+                     "register."),
+        "description": ("Description", "What it is, where it runs and what depends on it."),
+        "quality_impact": ("Effect on quality", "How a failure, or missed maintenance, could "
+                           "affect the devices or the QMS records (ISO 13485 6.3)."),
+        "maintenance_activity": ("Maintenance activity", "What is done each time, for example "
+                                 "apply security updates, test a restore, renew certificates."),
+        "interval_months": ("Interval (months)", "How often the maintenance is done."),
+        "next_due": ("Next maintenance due", "When the next maintenance is due. It moves on "
+                     "by the interval each time maintenance is recorded."),
+        "active": ("Active", "Untick when the item is no longer used."),
+    }),
+    "maintenance": ("registers", "Maintenance record fields", {
+        "performed_on": ("Done on", "The date the maintenance was done."),
+        "outcome": ("Outcome", "Whether it was done without issues, done with issues that "
+                    "were followed up, or could not be done (the item stays due)."),
+        "details": ("What was done, and the evidence", "What was done, and where the "
+                    "evidence is: a ticket, a log, a screenshot."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. The "
+                     "person who did the maintenance signs."),
+    }),
+    "qmssoftware": ("registers", "Software used in the QMS fields", {
+        "name": ("Name", "The software, for example \"GitHub Actions\" or \"SAMD_QMS\"."),
+        "version": ("Version in use", "The version in use now. Changing it after validation "
+                    "flags the software for revalidation."),
+        "use": ("Used for", "In the QMS (ISO 13485 4.1.6), for production and service "
+                "provision such as building and deploying the device (7.5.6), or for "
+                "monitoring and measurement such as test tools (7.6)."),
+        "supplier": ("Supplier", "The supplier, from the supplier register, if any."),
+        "intended_use": ("Intended use", "What it is used for in the QMS and by whom."),
+        "risk": ("Risk", "The risk if the software fails or gives a wrong result. It sets how "
+                 "much validation is needed."),
+        "validation_approach": ("Validation approach", "How it is validated, proportionate to "
+                                "risk: vendor assessment, configuration review, test scripts, "
+                                "monitoring in use."),
+        "revalidation_triggers": ("Revalidation triggers", "Changes that need revalidation, "
+                                  "for example a major version or a configuration change."),
+    }),
+    "softwarevalidation": ("registers", "Software validation fields", {
+        "outcome": ("Outcome", "Validated for its intended use, or not fit for use."),
+        "summary": ("Validation done, and the evidence", "What was done to validate the "
+                    "version in use, and where the evidence is kept."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. QA "
+                     "signs."),
+    }),
     "login": ("getting-started", "Sign-in fields", {
         "username": ("Username", "Your {product} username, from your administrator."),
         "password": ("Password", "Your {product} password. If you use single sign-on, choose "
@@ -783,6 +892,8 @@ FORM_GROUPS = {
     "DocumentImportForm": "documentimport", "DocumentLinkForm": "documentlink",
     "ObjectiveReviewForm": "objectivereview", "CompetenceAssessmentForm": "competenceassess",
     "TrainingEffectivenessForm": "trainingeffect", "RetentionDecisionForm": "retentiondecision",
+    "AppointmentSignForm": "appointmentsign", "MaintenanceForm": "maintenance",
+    "SoftwareValidationForm": "softwarevalidation",
 }
 
 

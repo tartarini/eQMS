@@ -97,7 +97,8 @@ class AuditProgrammeItem(AuditedModel):
     interval.
     """
     KINDS = [(wf.INTERNAL_AUDIT, "Internal audit"), (wf.MANAGEMENT_REVIEW, "Management review")]
-    AUDITED = ["kind", "device_id", "area", "scope", "interval_months", "next_due", "active"]
+    AUDITED = ["kind", "device_id", "area", "scope", "interval_months", "next_due",
+               "process_id", "active"]
 
     kind = models.CharField(max_length=30, choices=KINDS, default=wf.INTERNAL_AUDIT)
     device = models.ForeignKey("Device", null=True, blank=True, on_delete=models.PROTECT,
@@ -111,6 +112,9 @@ class AuditProgrammeItem(AuditedModel):
         default=12, help_text="Months between audits, based on the importance of the process "
                               "and the results of earlier audits.")
     next_due = models.DateField("Next audit due")
+    process = models.ForeignKey(
+        "QmsProcess", null=True, blank=True, on_delete=models.PROTECT, related_name="audits",
+        help_text="The QMS process audited, from the process register.")
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -622,7 +622,8 @@ class ObjectiveReviewForm(forms.Form):
 class AuditProgrammeItemForm(DeviceScopedForm, forms.ModelForm):
     class Meta:
         model = AuditProgrammeItem
-        fields = ["kind", "device", "area", "scope", "interval_months", "next_due", "active"]
+        fields = ["kind", "device", "process", "area", "scope", "interval_months", "next_due",
+                  "active"]
         widgets = _widgets(fields)
 
     def __init__(self, *args, **kwargs):
@@ -718,3 +719,69 @@ class ConformityRequirementForm(forms.ModelForm):
         if data.get("applies") == "no" and not (data.get("justification") or "").strip():
             self.add_error("justification", "Say why it does not apply.")
         return data
+
+
+# --- QMS-wide registers (ISO 13485 4.1.2, 4.1.6, 6.3, 7.5.6, 7.6) ------------------------------
+
+class QmsProcessForm(forms.ModelForm):
+    class Meta:
+        from .models import QmsProcess
+        model = QmsProcess
+        fields = ["name", "owner", "purpose", "inputs", "outputs", "interactions", "procedures",
+                  "controls", "measures", "objectives", "risk", "active"]
+        widgets = {f: forms.Textarea(attrs={"rows": 2}) for f in
+                   ["purpose", "inputs", "outputs", "interactions", "controls", "measures"]}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        self.fields["owner"].queryset = get_user_model().objects.filter(is_active=True) \
+            .order_by("username")
+        self.fields["procedures"].queryset = Document.objects.filter(
+            device__isnull=True, obsolete=False).order_by("number")
+        self.fields["objectives"].queryset = QualityObjective.objects.exclude(
+            status="retired").order_by("ref")
+
+
+class InfrastructureItemForm(forms.ModelForm):
+    class Meta:
+        from .models import InfrastructureItem
+        model = InfrastructureItem
+        fields = ["name", "category", "supplier", "description", "quality_impact",
+                  "maintenance_activity", "interval_months", "next_due", "active"]
+        widgets = {"next_due": forms.DateInput(attrs={"type": "date"}),
+                   **{f: forms.Textarea(attrs={"rows": 2}) for f in
+                      ["description", "quality_impact", "maintenance_activity"]}}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class MaintenanceForm(forms.Form):
+    from .models import MaintenanceRecord as _M
+    performed_on = forms.DateField(label="Done on", widget=forms.DateInput(attrs={"type": "date"}))
+    outcome = forms.ChoiceField(choices=_M.OUTCOMES)
+    details = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}),
+                              label="What was done, and the evidence")
+    password = forms.CharField(**PASSWORD)
+
+
+class QmsSoftwareForm(forms.ModelForm):
+    class Meta:
+        from .models import QmsSoftware
+        model = QmsSoftware
+        fields = ["name", "version", "use", "supplier", "intended_use", "risk",
+                  "validation_approach", "revalidation_triggers"]
+        widgets = {f: forms.Textarea(attrs={"rows": 2}) for f in
+                   ["intended_use", "validation_approach", "revalidation_triggers"]}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class SoftwareValidationForm(forms.Form):
+    outcome = forms.ChoiceField(choices=[("validated", "Validated for its intended use"),
+                                         ("not_validated", "Not fit for use")])
+    summary = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}),
+                              label="Validation done, and where the evidence is")
+    password = forms.CharField(**PASSWORD)

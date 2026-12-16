@@ -13,7 +13,8 @@ from .access import (accessible_devices, current_device, form_page, qms_member, 
 from .forms import (AppointmentForm, DeploymentForm, AppointmentSignForm, AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
                     ConformityRequirementForm, ObjectiveReviewForm, QualityObjectiveForm,
                     RetentionDecisionForm, TrainingEffectivenessForm)
-from .models import (Appointment, AuditEvent, Deployment, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
+from .models import (Appointment, AuditEvent, Deployment, InfrastructureItem, QmsProcess,
+                     QmsSoftware, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
                      Device, QualityObjective, RetentionDecision, Signature, TrainingAssignment)
 
 
@@ -41,6 +42,11 @@ def registers(request):
         "effectiveness_pending": _effectiveness_pending(request).count(),
         "retention_open": len(services.open_retention_items()),
         "appointments_active": Appointment.objects.filter(status="active").count(),
+        "processes": QmsProcess.objects.filter(active=True).count(),
+        "infrastructure_overdue": sum(i.overdue for i in InfrastructureItem.objects.all()),
+        "infrastructure": InfrastructureItem.objects.filter(active=True).count(),
+        "software": QmsSoftware.objects.exclude(status="retired").count(),
+        "software_to_validate": sum(s.needs_validation for s in QmsSoftware.objects.all()),
         "appointments_draft": Appointment.objects.filter(status="draft").count(),
         "devices": devices.filter(active=True).order_by("code"),
     })

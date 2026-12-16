@@ -1,7 +1,7 @@
 from django.urls import path
 
 from . import (views, views_access, views_devices, views_docs, views_help, views_inbox,
-               views_invitations, views_quality, views_risk, views_session)
+               views_invitations, views_quality, views_registers, views_risk, views_session)
 
 app_name = "qms"
 
@@ -120,6 +120,21 @@ urlpatterns = [
     path("competence/<str:ref>/edit/", views_quality.competence_edit, name="competence_edit"),
     path("training/<int:pk>/effectiveness/", views_quality.training_evaluate,
          name="training_evaluate"),
+    path("processes/", views_registers.process_list, name="process_list"),
+    path("processes/new/", views_registers.process_create, name="process_create"),
+    path("processes/<str:ref>/", views_registers.process_detail, name="process_detail"),
+    path("processes/<str:ref>/edit/", views_registers.process_edit, name="process_edit"),
+    path("infrastructure/", views_registers.infrastructure_list, name="infrastructure_list"),
+    path("infrastructure/new/", views_registers.infrastructure_create,
+         name="infrastructure_create"),
+    path("infrastructure/<str:ref>/", views_registers.infrastructure_detail,
+         name="infrastructure_detail"),
+    path("infrastructure/<str:ref>/edit/", views_registers.infrastructure_edit,
+         name="infrastructure_edit"),
+    path("qms-software/", views_registers.software_list, name="software_list"),
+    path("qms-software/new/", views_registers.software_create, name="software_create"),
+    path("qms-software/<str:ref>/", views_registers.software_detail, name="software_detail"),
+    path("qms-software/<str:ref>/edit/", views_registers.software_edit, name="software_edit"),
     path("appointments/", views_quality.appointment_list, name="appointment_list"),
     path("appointments/new/", views_quality.appointment_create, name="appointment_create"),
     path("appointments/<str:ref>/", views_quality.appointment_detail, name="appointment_detail"),
