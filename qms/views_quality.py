@@ -165,7 +165,13 @@ def _effectiveness_pending(request):
 
 @qms_member
 def competence_list(request):
+    from .models import RoleCompetence, TrainingRecord
+    training = TrainingRecord.objects.select_related("user")
+    if not services.user_has_role(request.user, [wf.QA]):
+        training = training.filter(user=request.user)
     return render(request, "qms/competence_list.html", {
+        "profiles": RoleCompetence.objects.all(),
+        "training_records": training[:200],
         "records": _visible_competence(request),
         "pending": _effectiveness_pending(request)[:100],
         "effect_form": TrainingEffectivenessForm(),
@@ -211,8 +217,11 @@ def competence_detail(request, ref):
                 return redirect("qms:competence_detail", ref=ref)
         else:
             messages.error(request, "Choose the outcome, record the basis and sign.")
+    from .models import RoleCompetence, TrainingRecord
     return render(request, "qms/competence_detail.html", {
         "c": obj, "assess_form": CompetenceAssessmentForm(),
+        "profile": RoleCompetence.objects.filter(role=obj.role, active=True).first(),
+        "training_records": TrainingRecord.objects.filter(user=obj.user),
         "signatures": Signature.for_object(obj),
         "events": AuditEvent.for_object(obj).order_by("-id"),
     })

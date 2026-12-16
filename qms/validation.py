@@ -978,6 +978,29 @@ REQUIREMENTS = [
       "test_analysis.AnalysisTests.test_a_qms_wide_threshold_counts_every_device_and_raises_a_qms_capa",
       "test_analysis.AnalysisTests.test_breaches_go_into_the_review_input_pack"],
      []),
+    ("URS-163", "Suppliers", "Each supplier holds structured purchasing information "
+     "(requirements, acceptance, supplier QMS requirements, agreement to notify changes, "
+     "verification). QA records agreements with expiry dates; expired and expiring agreements "
+     "are flagged.", "M",
+     ["test_suppliers_competence.SupplierTests.test_agreements_are_kept_by_qa_and_flag_expiry",
+      "test_suppliers_competence.SupplierTests.test_supplier_pages"],
+     []),
+    ("URS-164", "Suppliers", "Nonconformities and CAPAs can name the supplier involved. The "
+     "supplier's performance since its last evaluation is shown and added to the signed "
+     "evaluation, and the analysis page counts them by supplier.", "M",
+     ["test_suppliers_competence.SupplierTests.test_performance_counts_supplier_records_and_goes_into_the_evaluation"],
+     []),
+    ("URS-165", "Competence", "QA or top management record the competence each role requires; "
+     "competence records show the profile for their role.", "M",
+     ["test_suppliers_competence.CompetenceTests.test_role_profiles_are_kept_by_qa_or_top_management"],
+     []),
+    ("URS-166", "Competence", "People record their own external, on-the-job and other "
+     "training (QA can record anyone's); QA evaluates its effectiveness with a signature, never "
+     "their own, after which the record is locked. People see only their own training "
+     "records unless they are QA.", "M",
+     ["test_suppliers_competence.CompetenceTests.test_training_records_and_their_effectiveness",
+      "test_suppliers_competence.CompetenceTests.test_training_record_pages"],
+     []),
 ]
 
 

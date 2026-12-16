@@ -63,6 +63,10 @@
       <table>{% for label, n in audits %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% empty %}<tr><td class="muted">No audits.</td></tr>{% endfor %}</table>
     </div>
     <div class="panel">
+      <h2 style="margin-top:0">Nonconformities and CAPAs by supplier, last 12 months</h2>
+      <table><tr><th>Supplier</th><th>NCs</th><th>CAPAs</th></tr>{% for s in suppliers %}<tr><td><a href="{% url 'qms:supplier_detail' s.pk %}">{{ s.name }}</a></td><td>{{ s.ncs }}</td><td>{{ s.capas }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">None naming a supplier.</td></tr>{% endfor %}</table>
+    </div>
+    <div class="panel">
       <h2 style="margin-top:0">Quality objectives</h2>
       <table>{% for o in objectives %}<tr><td><a href="{% url 'qms:objective_detail' o.ref %}">{{ o.ref }}</a> {{ o.title }}<div class="small muted">Target: {{ o.target }}</div></td><td class="small">{{ o.latest_result|default:"No result yet" }}</td><td><span class="badge {% if o.status == 'met' %}done{% elif o.status == 'not_met' %}bad{% endif %}">{{ o.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">No objectives.</td></tr>{% endfor %}</table>
     </div>

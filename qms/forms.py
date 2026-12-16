@@ -290,7 +290,9 @@ class SupplierForm(forms.ModelForm):
     class Meta:
         model = Supplier
         fields = ["name", "category", "criticality", "scope", "contact",
-                  "evaluation_interval_months", "notes"]
+                  "evaluation_interval_months", "purchasing_requirements",
+                  "acceptance_criteria", "qms_requirements", "notify_changes",
+                  "verification_method", "notes"]
         widgets = _widgets(fields)
 
 
@@ -800,3 +802,58 @@ class TrendThresholdForm(forms.ModelForm):
         devices = accessible_devices(user) if user is not None else Device.objects.all()
         self.fields["device"].queryset = devices.filter(active=True)
         self.fields["device"].empty_label = "All devices (whole QMS)"
+
+
+# --- suppliers and competence (ISO 13485 7.4, 6.2) -----------------------------------------
+
+class SupplierAgreementForm(forms.ModelForm):
+    class Meta:
+        from .models import SupplierAgreement
+        model = SupplierAgreement
+        fields = ["kind", "reference", "signed_on", "expires_on", "notes", "active"]
+        widgets = {"signed_on": forms.DateInput(attrs={"type": "date"}),
+                   "expires_on": forms.DateInput(attrs={"type": "date"}),
+                   "notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class RoleCompetenceForm(forms.ModelForm):
+    class Meta:
+        from .models import RoleCompetence
+        model = RoleCompetence
+        fields = ["role", "education", "training", "skills", "experience", "active"]
+        widgets = {f: forms.Textarea(attrs={"rows": 2})
+                   for f in ["education", "training", "skills", "experience"]}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class TrainingRecordForm(forms.ModelForm):
+    class Meta:
+        from .models import TrainingRecord
+        model = TrainingRecord
+        fields = ["user", "title", "kind", "provider", "completed_on", "role", "evidence"]
+        widgets = {"completed_on": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        people = get_user_model().objects.filter(is_active=True).order_by("username")
+        if user is not None:
+            from .services import user_has_role
+            if not user_has_role(user, [wf.QA]):
+                people = people.filter(pk=user.pk)
+            self.fields["user"].initial = user.pk
+        self.fields["user"].queryset = people
+        self.fields["user"].label = "Person"
+
+
+class TrainingRecordEffectivenessForm(forms.Form):
+    outcome = forms.ChoiceField(choices=[("effective", "Effective"),
+                                         ("not_effective", "Not effective")])
+    method = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}),
+                             label="How effectiveness was checked")
+    password = forms.CharField(**PASSWORD)

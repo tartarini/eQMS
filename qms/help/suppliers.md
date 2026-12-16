@@ -4,11 +4,21 @@
 
 New suppliers start as *Proposed* and can't be relied on until QA records a signed evaluation. Each supplier is due for re-evaluation after its interval (12 months by default) and appears on the dashboard when overdue.
 
+Record the **purchasing information** for each supplier (ISO 13485 7.4.2): what is bought, the acceptance requirements, the certifications and qualifications the supplier must hold, whether they have agreed to notify changes before making them, and how what is received is verified (7.4.3).
+
+## Supplier agreements
+
+Under **Agreements**, QA records quality agreements, data processing agreements and contracts, with the date signed and the expiry date. Agreements expiring within 60 days are flagged amber; expired ones red. A high-criticality supplier with no quality agreement in date is flagged at evaluation.
+
+## Supplier performance
+
+When a nonconformity or CAPA is caused by a supplier's product or service, choose the supplier on the record. The supplier page shows a **Performance** summary since the last evaluation: nonconformities and CAPAs (and how many are open) and the state of its agreements. The analysis page shows nonconformities and CAPAs by supplier.
+
 ## Evaluate a supplier
 
 QA only.
 
-1. Open the supplier and review the evidence: certificates, audit reports, questionnaires, contracts and past performance.
+1. Open the supplier and review the evidence: certificates, audit reports, questionnaires, contracts and the performance summary. The summary is added to your signed evaluation.
 2. Under **Evaluate**, choose the outcome: *Approved*, *Conditionally approved* (state the conditions) or *Disqualified*.
 3. Summarise the evidence and your conclusion in the notes, enter your password or signing PIN, and save. The next evaluation date is set from the interval.
 

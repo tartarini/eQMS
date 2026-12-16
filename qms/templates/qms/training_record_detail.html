@@ -1,0 +1,38 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ t.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:competence_list' %}">Competence</a></p>
+<h1>{{ t.ref }} {{ t.title }}</h1>
+<p class="small muted">{{ t.user.get_full_name|default:t.user.get_username }} · {{ t.get_kind_display }} · completed {{ t.completed_on|date:"d M Y" }} ·
+  {% if t.effectiveness %}<span class="badge {% if t.effectiveness == 'effective' %}done{% else %}bad{% endif %}">{{ t.get_effectiveness_display }}</span>{% else %}<span class="badge warn">effectiveness to evaluate</span>{% endif %}</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <h2 style="margin-top:0">Training</h2>
+      <table>
+        <tr><th style="width:35%">Provider or supervisor</th><td>{{ t.provider|default:"—" }}</td></tr>
+        <tr><th>For role</th><td>{{ t.role|default:"—" }}</td></tr>
+        <tr><th>Evidence</th><td>{{ t.evidence|default:"—" }}</td></tr>
+        <tr><th>Effectiveness check</th><td style="white-space:pre-wrap">{{ t.effectiveness_method|default:"Not evaluated yet." }}</td></tr>
+      </table>
+    </div>
+    {% if profile %}
+    <div class="panel">
+      <h2 style="margin-top:0">Competence required for {{ profile.role }}</h2>
+      <p class="small" style="white-space:pre-wrap">{{ profile.training|default:"No training listed." }}</p>
+    </div>
+    {% endif %}
+    {% include "qms/_audit.html" %}
+  </div>
+  <div>
+    {% if not t.effectiveness %}
+    <div class="panel">
+      <h2 style="margin-top:0">Evaluate effectiveness <span class="badge warn">signature</span></h2>
+      <p class="small muted">QA, and not the person trained.</p>
+      <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Sign evaluation</button></form>
+    </div>
+    {% endif %}
+    {% include "qms/_signatures.html" %}
+  </div>
+</div>
+{% endblock %}

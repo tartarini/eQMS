@@ -38,6 +38,12 @@ A competence record holds the education, training, skills and experience a perso
 
 QA assesses the record with a signature: *Competent* or *Not yet competent*. Nobody assesses their own competence. An assessed record is locked; to reassess, add a new record for the same person and role.
 
+Under **Competence required per role**, QA or top management say what each role needs: education, training, skills and experience (ISO 13485 6.2 a). Each competence record shows the profile for its role, so the assessment is made against it.
+
+## Training records
+
+Training other than reading a controlled document goes here: external courses and qualifications, conferences, on-the-job training, internal sessions and self-study. Record your own; QA can record anyone's. QA then checks each record for effectiveness with a signature, and nobody evaluates their own training. A person's training records appear on their competence records.
+
 ## Training effectiveness
 
 Signing *read and understood* shows training happened, not that it worked. Completed training appears under **Training effectiveness to evaluate** on the Competence page. QA checks it (an observed task, a short quiz, a review of records the person produced since), records how, chooses *Effective* or *Not effective* and signs. Trainees never evaluate their own training. Arrange retraining for anything not effective.

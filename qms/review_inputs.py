@@ -157,6 +157,12 @@ def build_pack(record) -> str:
     suppliers = list(Supplier.objects.all())
     out.append(line("Supplier evaluations overdue",
                     sum(1 for s in suppliers if s.evaluation_overdue)))
+    from .models import SupplierAgreement
+    out.append(line("Supplier agreements expired",
+                    sum(1 for a in SupplierAgreement.objects.filter(active=True) if a.expired)))
+    out.append(line("Nonconformities and CAPAs naming a supplier",
+                    new.filter(record_type__in=[wf.NONCONFORMANCE, wf.CAPA],
+                               supplier__isnull=False).count()))
 
     out += ["", "j) Recommendations for improvement and k) new or revised regulatory "
             "requirements: see 'Review inputs' on this record."]
