@@ -819,6 +819,65 @@ def validate_software(software, user, secret: str, outcome: str, summary: str):
     return software
 
 
+def raise_trend_capa(threshold, user):
+    """QA raises a CAPA for a breached trend threshold (ISO 13485 8.4, 8.5.2). The CAPA is for
+    the threshold's device, or the whole QMS, and carries the count and the window."""
+    from .analysis import METRICS, evaluate
+    errors = _role_error(user, [wf.QA], threshold.device)
+    result = evaluate([threshold])[0]
+    require(errors, threshold.active, f"{threshold.ref} is not active.")
+    require(errors, result["breached"], f"{threshold.ref} is not breached.")
+    require(errors, not result["capa_open"],
+            f"{threshold.capa.ref if threshold.capa_id else ''} is already open for this trend.")
+    if errors:
+        raise TransitionError(errors)
+    label, counted = METRICS[threshold.metric]
+    scope = threshold.device.code if threshold.device else "all devices"
+    with transaction.atomic():
+        capa = Record(
+            record_type=wf.CAPA, device=threshold.device, created_by=user, owner=user,
+            title=f"Trend: {label} above {threshold.limit} ({scope})",
+            description=(f"{threshold.ref}: {result['value']} {counted} of {threshold.window_days}"
+                         f" days, above the limit of {threshold.limit}.\n\nRationale for the "
+                         f"limit: {threshold.rationale}\n\nInvestigate the cause and decide "
+                         "whether the trend must be reported to the authorities (EU MDR "
+                         "Art. 88)."))
+        capa.save()
+        threshold.capa = capa
+        threshold.save(_via_workflow=True, _actor=user, _comment=f"Raised {capa.ref}")
+    return capa
+
+
+def check_thresholds(today: date = None) -> list:
+    """Daily job: note each threshold that has newly breached and tell QA once; clear the note
+    when the count falls back. Returns the thresholds newly breached."""
+    from django.urls import reverse
+
+    from . import notifications
+    from .analysis import evaluate
+    from .models import TrendThreshold
+    today = today or timezone.localdate()
+    newly = []
+    for result in evaluate(TrendThreshold.objects.filter(active=True).select_related(
+            "device", "capa"), today):
+        t = result["t"]
+        if result["breached"] and t.breached_on is None:
+            t.breached_on = today
+            t.save(_via_workflow=True, _comment=f"Breached: {result['value']} > {t.limit}")
+            newly.append(t)
+            if not result["capa_open"]:
+                notifications.send(
+                    f"Trend threshold breached: {t}",
+                    f"{t.ref} counted {result['value']} against a limit of {t.limit}. Review "
+                    "the trend on the analysis page and raise a CAPA if action is needed.",
+                    notifications.users_in_roles([wf.QA], t.device),
+                    path=reverse("qms:analysis"))
+        elif not result["breached"] and t.breached_on is not None:
+            t.breached_on = None
+            t.save(_via_workflow=True, _comment="Back within the limit")
+    return newly
+
+
 def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
     """Evaluate whether completed training was effective (ISO 13485 6.2 d)."""
     device = assignment.version.document.device
@@ -904,6 +963,7 @@ REGISTER_EDITORS = {
     "QmsProcess": (wf.QA, wf.TOP_MANAGEMENT),
     "InfrastructureItem": (wf.QA, wf.ENGINEER),
     "QmsSoftware": (wf.QA, wf.ENGINEER),
+    "TrendThreshold": (wf.QA,),
 }
 
 

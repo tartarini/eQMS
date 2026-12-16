@@ -1,0 +1,77 @@
+{% extends "qms/base.html" %}
+{% block title %}Analysis of data – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Analysis of data{% if device %}: {{ device.code }}{% else %}: whole QMS{% endif %}</h1>
+  <form method="get" style="display:flex;gap:6px;align-items:center">
+    <select name="device" onchange="this.form.submit()" aria-label="Device">
+      <option value="">Whole QMS (all your devices)</option>
+      {% for d in devices %}<option value="{{ d.code }}"{% if device and d.pk == device.pk %} selected{% endif %}>{{ d.code }} {{ d.name }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn secondary">Show</button></noscript>
+  </form>
+</div>
+<p class="muted small" style="max-width:760px">Trends from post-market surveillance, complaints, problem reports, incidents, nonconformities, CAPAs, audits, quality objectives and the QMS processes (ISO 13485 8.4, 8.2.5). Use them at management review and to decide on corrective and preventive action. A threshold breach prompts a CAPA and the question of trend reporting (EU MDR Art. 88).</p>
+
+<div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Trend thresholds</h2><a class="btn secondary" href="{% url 'qms:threshold_create' %}">New threshold</a></div>
+  <table>
+    <tr><th>Threshold</th><th>Scope</th><th>Count</th><th>Limit</th><th>Status</th><th></th></tr>
+    {% for r in thresholds %}
+    <tr><td><a href="{% url 'qms:threshold_edit' r.t.ref %}">{{ r.t.ref }}</a> {{ r.t.metric_label }}, last {{ r.t.window_days }} days</td>
+      <td class="small">{{ r.t.device.code|default:"All devices" }}</td>
+      <td>{{ r.value }}</td><td>{{ r.t.limit }}</td>
+      <td>{% if r.breached %}<span class="badge bad">breached</span>{% else %}<span class="badge done">within limit</span>{% endif %}
+        {% if r.t.capa %} <a href="{% url 'qms:record_detail' r.t.capa.ref %}">{{ r.t.capa.ref }}</a>{% if not r.capa_open %} (closed){% endif %}{% endif %}</td>
+      <td>{% if r.breached and not r.capa_open %}<form method="post" action="{% url 'qms:threshold_capa' r.t.ref %}">{% csrf_token %}<button class="btn">Raise CAPA</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">No thresholds set. QA sets them from the baseline, the risk file or the PMS plan.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">Last 12 months</h2>
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th></th>{% for l in monthly.labels %}<th class="small">{{ l }}</th>{% endfor %}<th>Total</th></tr>
+    {% for s in monthly.series %}
+    <tr><th class="small">{{ s.label }}</th>{% for label, n in s.cells %}<td title="{{ label }}: {{ n }}">{{ n }}</td>{% endfor %}<td><strong>{{ s.total }}</strong></td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <h2 style="margin-top:0">Complaints and problem reports, last 12 months</h2>
+      <h3>By severity</h3>
+      <table>{% for label, n in breakdowns.severity %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% empty %}<tr><td class="muted">None.</td></tr>{% endfor %}</table>
+      <h3>By software item</h3>
+      <table>{% for label, n in breakdowns.software_item %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% empty %}<tr><td class="muted">None.</td></tr>{% endfor %}</table>
+      <h3>By software version</h3>
+      <table>{% for label, n in breakdowns.software_version %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% empty %}<tr><td class="muted">None.</td></tr>{% endfor %}</table>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <h2 style="margin-top:0">CAPA ageing</h2>
+      <p class="small">{{ capa.open }} open · {{ capa.closed }} closed in the last 12 months{% if capa.mean_days_to_close is not None %}, in {{ capa.mean_days_to_close }} days on average{% endif %}</p>
+      <table>{% for label, n in capa.buckets %}<tr><td>{{ label }}</td><td>{% if n and forloop.last %}<span class="badge bad">{{ n }}</span>{% else %}{{ n }}{% endif %}</td></tr>{% endfor %}</table>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Internal audit findings, last 12 months</h2>
+      <table>{% for label, n in audits %}<tr><td>{{ label }}</td><td>{{ n }}</td></tr>{% empty %}<tr><td class="muted">No audits.</td></tr>{% endfor %}</table>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Quality objectives</h2>
+      <table>{% for o in objectives %}<tr><td><a href="{% url 'qms:objective_detail' o.ref %}">{{ o.ref }}</a> {{ o.title }}<div class="small muted">Target: {{ o.target }}</div></td><td class="small">{{ o.latest_result|default:"No result yet" }}</td><td><span class="badge {% if o.status == 'met' %}done{% elif o.status == 'not_met' %}bad{% endif %}">{{ o.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">No objectives.</td></tr>{% endfor %}</table>
+    </div>
+    {% if processes %}
+    <div class="panel">
+      <h2 style="margin-top:0">QMS processes</h2>
+      <table>{% for p in processes %}<tr><td><a href="{% url 'qms:process_detail' p.ref %}">{{ p.ref }}</a> {{ p.name }}</td><td class="small">{% for o in p.objectives.all %}{{ o.ref }} {{ o.get_status_display }}{% if not forloop.last %}; {% endif %}{% empty %}{{ p.measures|default:"No measure recorded"|truncatechars:120 }}{% endfor %}</td></tr>{% endfor %}</table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

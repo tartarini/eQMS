@@ -134,6 +134,18 @@ def build_pack(record) -> str:
                     closed.filter(record_type=wf.CHANGE_REQUEST, device__isnull=True).count()))
     out.append(line("Change Requests open now", _count(open_, record_type=wf.CHANGE_REQUEST)))
 
+    from .analysis import evaluate
+    from .models import TrendThreshold
+    thresholds = TrendThreshold.objects.filter(active=True).select_related("device", "capa")
+    if record.device_id:
+        thresholds = thresholds.filter(device=record.device)
+    breached = [r for r in evaluate(thresholds) if r["breached"]]
+    out += ["", "Trend analysis (ISO 13485 8.4)"]
+    out.append(line("Trend thresholds breached", len(breached)))
+    for r in breached:
+        capa = f", {r['t'].capa.ref}" if r["t"].capa_id else ", no CAPA raised"
+        out.append(f"  - {r['t']}: {r['value']}{capa}")
+
     from .models import InfrastructureItem, QmsSoftware
     out += ["", "Infrastructure and software used in the QMS"]
     out.append(line("Infrastructure maintenance overdue",

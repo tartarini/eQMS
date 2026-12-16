@@ -240,3 +240,61 @@ class QmsSoftware(AuditedModel):
                 self.ref = _next_ref(QmsSoftware, "SW")
                 return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
+
+
+class TrendThreshold(AuditedModel):
+    """When a trend needs action (ISO 13485 8.4, 8.2.5; EU MDR Art. 88): a metric counted over a
+    rolling window, for one device or the whole QMS, and the count above which a CAPA is
+    prompted."""
+    AUDITED = ["metric", "device_id", "window_days", "limit", "rationale", "active", "capa_id",
+               "breached_on"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    metric = models.CharField(max_length=30, choices=[
+        ("pms_reports", "Post-market reports"), ("complaints", "Complaints"),
+        ("problem_reports", "Problem reports"),
+        ("serious_problems", "Critical or major problem reports"), ("incidents", "Incidents"),
+        ("nonconformances", "Nonconformities"),
+        ("audit_nonconformities", "Audits with nonconformities"),
+        ("capas_aged", "Open CAPAs older than the window")])
+    device = models.ForeignKey(
+        "Device", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="trend_thresholds", help_text="Leave empty to count across every device.")
+    window_days = models.PositiveSmallIntegerField(
+        "Window (days)", default=90, help_text="The rolling period counted, ending today.")
+    limit = models.PositiveIntegerField(
+        help_text="A count above this is a breach and prompts a CAPA.")
+    rationale = models.TextField(
+        help_text="Why this limit: the baseline, the risk file or the PMS plan it comes from.")
+    active = models.BooleanField(default=True)
+    capa = models.ForeignKey("Record", null=True, blank=True, on_delete=models.PROTECT,
+                             related_name="+", editable=False)
+    breached_on = models.DateField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ref"]
+        verbose_name = "trend threshold"
+
+    def __str__(self):
+        return f"{self.ref} {self.metric_label} > {self.limit} in {self.window_days} days"
+
+    @property
+    def metric_label(self):
+        from ..analysis import METRICS
+        return METRICS.get(self.metric, (self.metric,))[0]
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    def check_editable(self, old, via_workflow):
+        if old is not None and not via_workflow and old.capa_id != self.capa_id:
+            raise ImmutableError("A threshold's CAPA is set only when the CAPA is raised.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(TrendThreshold, "TT")
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)

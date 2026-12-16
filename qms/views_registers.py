@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from . import services
-from .access import form_page, qms_member, run
+from .access import form_page, qms_member, require_access, run
 from .forms import (InfrastructureItemForm, MaintenanceForm, QmsProcessForm, QmsSoftwareForm,
                     SoftwareValidationForm)
 from .models import AuditEvent, InfrastructureItem, QmsProcess, QmsSoftware, Signature
@@ -152,3 +152,57 @@ def software_detail(request, ref):
             messages.error(request, "Choose the outcome, summarise the validation and sign.")
     return render(request, "qms/qms_software_detail.html", {
         "s": sw, "form": SoftwareValidationForm(), **_history(sw)})
+
+
+# --- analysis of data (ISO 13485 8.4, 8.2.5) ------------------------------------------------
+
+@qms_member
+def analysis(request):
+    from . import analysis as A
+    from .access import accessible_devices, current_device
+    devices = accessible_devices(request.user).filter(active=True)
+    code = request.GET.get("device")
+    device = devices.filter(code=code).first() if code else current_device(request)
+    data = A.dashboard([device] if device else devices, device=device)
+    return render(request, "qms/analysis.html", {
+        "device": device, "devices": devices, **data})
+
+
+@qms_member
+def threshold_create(request):
+    from .forms import TrendThresholdForm
+    form = TrendThresholdForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Threshold added."):
+            return redirect("qms:analysis")
+    return form_page(request, form, "New trend threshold", reverse("qms:analysis"),
+                     intro="A count over a rolling window, for one device or every device, and "
+                           "the limit above which a CAPA is prompted (ISO 13485 8.4). QA sets "
+                           "thresholds; base each limit on the baseline, the risk file or the "
+                           "PMS plan.")
+
+
+@qms_member
+def threshold_edit(request, ref):
+    from .forms import TrendThresholdForm
+    from .models import TrendThreshold
+    obj = get_object_or_404(TrendThreshold, ref=ref)
+    require_access(request, obj.device)
+    form = TrendThresholdForm(request.POST or None, instance=obj, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:analysis")
+    return form_page(request, form, f"Edit {obj.ref}", reverse("qms:analysis"))
+
+
+@qms_member
+def threshold_capa(request, ref):
+    from .models import TrendThreshold
+    threshold = get_object_or_404(TrendThreshold, ref=ref)
+    require_access(request, threshold.device)
+    if request.method == "POST":
+        capa = run(request, services.raise_trend_capa, threshold, request.user,
+                   success="CAPA raised for the trend.")
+        if capa:
+            return redirect("qms:record_detail", ref=capa.ref)
+    return redirect("qms:analysis")

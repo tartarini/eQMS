@@ -30,8 +30,12 @@ TOPICS = [
     ("risk", "Risk management", "Hazards, risk controls, scoring and risk acceptance."),
     ("suppliers", "Suppliers and SOUP", "Supplier evaluation and the SOUP list."),
     ("registers", "QMS registers",
-     "Quality objectives, the audit programme, competence, training effectiveness, retention "
-     "decisions and conformity checklists."),
+     "Quality objectives, the audit programme, QMS processes, infrastructure, software used "
+     "in the QMS, competence, training effectiveness, retention decisions and conformity "
+     "checklists."),
+    ("analysis", "Analysis of data",
+     "Trends across post-market surveillance, records, CAPAs, audits and objectives, and "
+     "thresholds that prompt a CAPA."),
     ("audit", "Audit trail", "What is recorded, the integrity check and exporting."),
     ("troubleshooting", "Rules and troubleshooting", "Rules everyone follows, and fixes."),
 ]
@@ -95,6 +99,10 @@ PAGE_HELP = {
     "competence_detail": ("registers", "competence"),
     "competence_edit": ("registers", "competence"),
     "training_evaluate": ("registers", "training-effectiveness"),
+    "analysis": ("analysis", ""),
+    "threshold_create": ("analysis", "trend-thresholds"),
+    "threshold_edit": ("analysis", "trend-thresholds"),
+    "threshold_capa": ("analysis", "trend-thresholds"),
     "process_list": ("registers", "qms-processes"),
     "process_create": ("registers", "qms-processes"),
     "process_detail": ("registers", "qms-processes"),
@@ -872,6 +880,19 @@ FIELD_HELP = {
                     "version in use, and where the evidence is kept."),
         "password": ("Password or signing PIN", "Re-enter your password or signing PIN. QA "
                      "signs."),
+    }),
+    "trendthreshold": ("analysis", "Trend threshold fields", {
+        "metric": ("Count", "What is counted: post-market reports, complaints, problem reports "
+                   "(all or critical and major), incidents, nonconformities, audits with "
+                   "nonconformities, or CAPAs still open after the window."),
+        "device": ("Device", "The device counted. Leave empty to count across every device "
+                   "and QMS-wide records."),
+        "window_days": ("Window (days)", "The rolling period counted, ending today."),
+        "limit": ("Limit", "A count above this is a breach: QA is told and the analysis page "
+                  "offers to raise a CAPA."),
+        "rationale": ("Rationale", "Why this limit: the baseline rate, the risk file's expected "
+                      "frequency or the PMS plan's trend criteria."),
+        "active": ("Active", "Untick to stop checking the threshold. It stays in the history."),
     }),
     "login": ("getting-started", "Sign-in fields", {
         "username": ("Username", "Your {product} username, from your administrator."),
