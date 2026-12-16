@@ -19,7 +19,8 @@ who use it: QMS staff, clinicians, patients and carers. Each report gets a refer
   authenticator app (any TOTP app) and enters a code. After that, each session needs a code,
   whether the person signed in with a password or with single sign-on. This is enforced by
   `pms.middleware.TwoFactorMiddleware`. Recovery codes are offered by allauth as a fallback.
-- QMS staff use their existing accounts. Anyone with a QMS role can triage reports.
+- QMS staff use their existing accounts. Anyone with a QMS role can see and triage reports;
+  raising a QMS record or closing a report needs a role on the report's device.
 
 ## Reports
 
@@ -57,6 +58,33 @@ Feedback keeps the short form.
 Reporters see only their own reports. QMS staff see all reports and set the status
 (new, triaged, under investigation, closed).
 
+## Into the QMS (ISO 13485 8.2.1, 8.2.2)
+
+A report is the intake. The QMS record raised from it carries the investigation, the
+reportability decision and the signatures.
+
+- **Raise a QMS record.** On the report, under Triage, QMS staff on the device's team choose
+  **Complaint**, **Incident** or **Problem Report** (the default follows the kind of report) and
+  select **Raise QMS record**. The record starts with the report's details: title, description,
+  steps, software version, severity, whether the patient was harmed, the date of awareness and the
+  source. It links back to the report, which keeps the reporter's details and screenshots. The
+  report moves to *Under investigation*. A report links to at most one QMS record.
+- **Closing.** Status can be set by hand to New, Triaged or Under investigation, but not to
+  Closed. **Close report** applies these rules (`pms/services.py`):
+  - With a QMS record: the report closes once that record is closed or rejected.
+  - A complaint or suspected incident with no QMS record: only with a written justification of
+    why it is not handled as a complaint or incident, signed by QA on the device. The reporter
+    can't sign the closure of their own report.
+  - Feedback with no QMS record: with a written reason.
+- **Risk management.** A report that states harm (minor, serious or death) or a high or critical
+  severity is an input to risk management. Open ones are listed at the top of the risk register,
+  and they can't close without the outcome of the review: risk register updated, already covered
+  by an existing hazard, or not related to a hazard.
+- **Retention.** Closed reports are kept for the same period as other QMS records (the longer of
+  the device lifetime and the minimum) and appear on the retention page when it ends.
+- **Audit trail.** Every change to a report, including its QMS link and closure, is in the audit
+  trail; a signed closure also appears under Signatures.
+
 ## Links to external issues
 
 A reporter can link a report to an issue already raised in a bug tracker, by pasting its address
@@ -74,9 +102,7 @@ competitor comparison, the regulatory matrix, and the field lists the forms are 
 
 ## Still to do
 
-- Reportability decision (approver and rationale) before a complaint can close (ISO 13485 8.2.2).
 - Verify the EU Art. 87 and UK vigilance periods against primary sources, and the SaMD
   classification of each release (not yet researched).
 - Attachments other than screenshots (for example logs) on reports.
-- Link a report to a QMS complaint record.
 - A phone-width and browser check of the surveillance pages.

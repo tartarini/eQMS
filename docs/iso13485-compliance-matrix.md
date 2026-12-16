@@ -1,7 +1,7 @@
 # ISO 13485:2016 clauses 4–8: application coverage matrix
 
 Standard: BS EN ISO 13485:2016+A11:2021 (annotated copy supplied by the user).
-Last reviewed in December 2026, against `main` plus the Phase 0 changes of the
+Last reviewed in December 2026, against `main` plus the Phase 0 and Phase 1 changes of the
 [implementation plan](iso13485-implementation-plan.md). Each remaining gap names the phase of that
 plan that closes it.
 
@@ -43,7 +43,7 @@ root and name the class or function rather than a line number, so they stay vali
 | 4.2.3 | Medical device file per device type or family | Supported | `qms/models/devices.py` (`TechnicalFileBuild`); `qms/techfile.py` (`gather`, `completeness_checks`, `approve_technical_file`) | Technical file build assembles documents, registers and a checksummed manifest. The completeness check lists gaps. |
 | 4.2.4 | Document control: review and approve before issue; re-approve; revision status; versions at point of use; legibility; external documents; prevent unintended use of obsolete documents | Supported | `qms/models/documents.py` (`DocumentVersion`, doc type `EXT`, `issuer`, `next_review_date`); `qms/services.py` (independent approval with checksum, effective and supersede, withdrawal) | Point-of-use availability is organisational (the effective version is the one served). |
 | 4.2.4 (obsolete documents) | Retain at least one copy of obsolete documents for the defined period | Supported | `obsolete_on` set on withdrawal; `qms/retention.py`; `retention_report` command | Withdrawn documents are locked, never deleted, and their retention end date follows the device lifetime. Documents withdrawn before this was added have no date. |
-| 4.2.5 | Records: identification, storage, security, integrity, retrieval, retention and disposition; confidential health information; changes identifiable; retain for device lifetime, at least two years | Supported | `qms/models/core.py` (`AuditEvent` hash chain, `AuditedModel`, `Record`); `verify_audit` command; `qms/retention.py`; `RetentionDecision` | Disposition is a signed, immutable decision; nothing is deleted. Gap: post-market reports (`pms.Report`) are not yet under retention. **Phase 1.** |
+| 4.2.5 | Records: identification, storage, security, integrity, retrieval, retention and disposition; confidential health information; changes identifiable; retain for device lifetime, at least two years | Supported | `qms/models/core.py` (`AuditEvent` hash chain, `AuditedModel`, `Record`); `verify_audit` command; `qms/retention.py`; `RetentionDecision` | Disposition is a signed, immutable decision; nothing is deleted. Closed post-market reports are included. |
 
 ---
 
@@ -116,8 +116,8 @@ root and name the class or function rather than a line number, so they stay vali
 
 | Clause | Requirement (summary) | Status | Evidence | Notes / gap |
 |---|---|---|---|---|
-| 8.2.1 | Feedback: gather and monitor information from production and post-production; input to risk management | Partial | `pms` app (`pms.models.Report`: feedback, complaints, suspected incidents); `PMSSchedule` activities; Complaint `source` | Post-market reports are not linked to QMS records or the risk register. **Phase 1.** |
-| 8.2.2 | Complaint handling: receive, record, evaluate, investigate, reporting decision, correction, justification if not investigated | Partial | `qms/workflow.py` (`COMPLAINT`, signed justification when not investigated, reportability decision) | The QMS complaint workflow is complete, but complaints sent through the post-market portal never become Complaint records and can be closed with no evaluation (`pms/views.py`, `triage_update`). **Phase 1.** |
+| 8.2.1 | Feedback: gather and monitor information from production and post-production; input to risk management | Supported | `pms` app (`pms.models.Report`); `pms/services.py` (`promote`, `close`); risk register panel of flagged reports (`qms/views_risk.py`, `hazard_list`); `PMSSchedule` activities | Reports become linked QMS records. Reports stating harm or high severity are listed on the risk register and can't close without the outcome of the review. Trend analysis comes with Phase 6. |
+| 8.2.2 | Complaint handling: receive, record, evaluate, investigate, reporting decision, correction, justification if not investigated | Supported | `pms/services.py` (`promote`, `close`); `qms/workflow.py` (`COMPLAINT`: signed justification when not investigated, reportability decision) | A post-market complaint either becomes a QMS Complaint (and closes when it does) or is closed with QA's signed justification. |
 | 8.2.3 | Reporting to regulatory authorities | Partial | `INCIDENT` workflow; `config/settings.py` (`QMS_VIGILANCE_DEADLINES`); `Record.report_due` | Reportability, deadlines and references are modelled for the MHRA only. **Phase 8:** UK, EU and US submissions. |
 | 8.2.4 | Internal audit: programme, objectivity, records, follow-up | Supported | `AuditProgrammeItem`; `services.generate_planned_audits`; `_auditor_independent`; `_audit_findings_followed_up` | Audits are scoped to a device; QMS-wide audits come with Phase 4. |
 | 8.2.5 | Monitoring and measurement of processes | Partial | PMS schedules; quality objectives | No process measures. **Phases 5 and 6.** |
@@ -135,9 +135,8 @@ root and name the class or function rather than a line number, so they stay vali
 
 ## Summary
 
-- **Supported:** document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, validation, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
+- **Supported:** post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, validation, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
 - **Partial or not covered**, by phase of the [implementation plan](iso13485-implementation-plan.md):
-  - Phase 1: post-market feedback and complaints (8.2.1, 8.2.2).
   - Phase 2: software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6).
   - Phase 3: design traceability (7.3.4, 7.3.6).
   - Phase 4: QMS-wide changes and management review (4.1.4, 5.4.2, 5.6.1, 5.6.2).

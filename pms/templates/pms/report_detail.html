@@ -58,10 +58,41 @@
 
 {% if staff %}
 <h2 style="margin-top:24px">Triage</h2>
+<div class="panel" style="max-width:820px">
+  <dl>
+    <dt>QMS record</dt>
+    <dd>{% if report.qms_record %}<a href="{% url 'qms:record_detail' report.qms_record.ref %}">{{ report.qms_record.ref }}</a> {{ report.qms_record.type_label }} · <span class="badge">{{ report.qms_record.get_status_display }}</span>{% else %}None yet{% endif %}</dd>
+    {% if report.needs_hazard_review %}<dt>Risk management</dt><dd><span class="badge warn">Hazard review needed</span> The report states harm or a high severity: check it against the risk register.</dd>{% endif %}
+    {% if report.status == "closed" %}
+    <dt>Closed</dt><dd>{{ report.closed_at|date:"j M Y, H:i" }}</dd>
+    <dt>Reason for closing</dt><dd style="white-space:pre-wrap">{{ report.closure_note }}</dd>
+    {% if report.hazard_review %}<dt>Risk register review</dt><dd>{{ report.get_hazard_review_display }}</dd>{% endif %}
+    {% endif %}
+  </dl>
+</div>
+{% if report.status != "closed" %}
 <form method="post" action="{% url 'pms:triage_update' report.number %}" class="panel" style="max-width:820px">
   {% csrf_token %}
   {{ triage_form.as_p }}
-  <button class="btn">Update status</button>
+  <button class="btn secondary">Update status</button>
 </form>
+{% if not report.qms_record %}
+<form method="post" action="{% url 'pms:report_promote' report.number %}" class="panel" style="max-width:820px">
+  {% csrf_token %}
+  {{ promote_form.as_p }}
+  <button class="btn">Raise QMS record</button>
+</form>
+{% endif %}
+<form method="post" action="{% url 'pms:report_close' report.number %}" class="panel" style="max-width:820px">
+  {% csrf_token %}
+  <h3 style="margin-top:0">Close report{% if report.needs_signed_closure %} <span class="badge warn">QA signature</span>{% endif %}</h3>
+  <p class="small muted">{% if report.qms_record %}Closes once {{ report.qms_record.ref }} is closed.{% elif report.needs_signed_closure %}A {{ report.get_kind_display|lower }} closed without a QMS record needs QA's signed justification. Raise a QMS record instead if it needs investigating.{% else %}Feedback with no QMS record closes with a written reason.{% endif %}</p>
+  {{ close_form.note.label_tag }} {{ close_form.note }}
+  {% if report.needs_hazard_review %}<p>{{ close_form.hazard_review.label_tag }} {{ close_form.hazard_review }}</p>{% endif %}
+  {% if report.needs_signed_closure %}<p>{{ close_form.password.label_tag }} {{ close_form.password }}</p>{% endif %}
+  <button class="btn">Close report</button>
+</form>
+{% endif %}
+{% include "qms/_signatures.html" %}
 {% endif %}
 {% endblock %}
