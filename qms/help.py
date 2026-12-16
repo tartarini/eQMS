@@ -172,7 +172,9 @@ FIELD_HELP = {
     "record": ("records", "Quality record fields", {
         "device": ("Device", "The medical device this record is about. You can only choose "
                    "devices whose team you are on. It decides who can see the record, who is "
-                   "emailed, and which hazards and software items can be linked."),
+                   "emailed, and which hazards and software items can be linked. Change "
+                   "Requests, CAPAs, internal audits and management reviews can instead be "
+                   "about the Whole QMS: every QMS member can see those."),
         "title": ("Title", "A short summary someone can understand in a list, for example "
                   "\"Upload fails for photos over 10 MB\"."),
         "description": ("Description", "What happened or what is proposed, in enough detail for "
@@ -287,6 +289,13 @@ FIELD_HELP = {
                             "device that this release doesn't fix, each with why it is "
                             "acceptable to release with it (IEC 62304 5.8.3). Write 'None' if "
                             "there are none."),
+        "qms_impact": ("Impact on the QMS", "Only for a change to the QMS itself (Device: Whole "
+                       "QMS): the processes, procedures, records and roles it affects, and how "
+                       "the QMS stays effective while it is made (ISO 13485 4.1.4, 5.4.2). "
+                       "Required before approval."),
+        "device_impact": ("Impact on devices", "Only for a change to the QMS itself: the "
+                          "effect on each device and its technical file, or why there is "
+                          "none. Required before approval."),
         "change_significance": ("Change significance", "Whether the change affects the "
                                 "device's safety, performance, intended purpose or the basis of "
                                 "its conformity assessment (ISO 13485 7.3.9). Decided before the "
@@ -686,7 +695,10 @@ FIELD_HELP = {
                      "the review. QA or top management sign."),
     }),
     "auditprogrammeitem": ("registers", "Audit programme fields", {
-        "device": ("Device", "The device whose QMS processes are audited."),
+        "kind": ("Kind", "An internal audit of a process (ISO 13485 8.2.4) or a management "
+                 "review (5.6.1). The matching record is raised as each falls due."),
+        "device": ("Device", "The device whose QMS processes are audited or reviewed, or Whole "
+                   "QMS."),
         "area": ("Process or area", "The process audited, for example \"Design and "
                  "development\" or \"Complaint handling\"."),
         "scope": ("Scope", "The clauses, procedures and records in scope, for example \"ISO "

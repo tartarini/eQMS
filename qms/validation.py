@@ -920,6 +920,27 @@ REQUIREMENTS = [
      "file.", "M",
      ["test_design_trace.DesignTraceTests.test_the_matrix_shows_the_chain_and_its_gaps"],
      []),
+    ("URS-155", "Records", "Change Requests, CAPAs, internal audits and management reviews can "
+     "be about the whole QMS (no device); every QMS member can see them. Other record types "
+     "always belong to a device. A Change Request to the QMS itself needs its impact on the "
+     "QMS and on devices, instead of a software item, before approval.", "H",
+     ["test_qms_scope.QmsScopeTests.test_only_some_record_types_can_be_about_the_whole_qms",
+      "test_qms_scope.QmsScopeTests.test_a_qms_change_states_its_impact_instead_of_a_software_item",
+      "test_qms_scope.QmsScopeTests.test_a_device_change_still_needs_its_software_item",
+      "test_qms_scope.QmsScopeTests.test_every_qms_member_sees_qms_records",
+      "test_devices.DeviceScopingTests.test_records_must_have_a_device"],
+     []),
+    ("URS-156", "Registers", "The audit and review programme schedules internal audits and "
+     "management reviews at planned intervals, for a device or the whole QMS, and raises each "
+     "record once as it falls due.", "M",
+     ["test_qms_scope.QmsScopeTests.test_the_programme_schedules_qms_wide_reviews_and_audits"],
+     []),
+    ("URS-157", "Records", "A management review shows the inputs ISO 13485 5.6.2 lists, "
+     "compiled from the QMS for its scope since the last review, and freezes them on the record "
+     "when it is held.", "M",
+     ["test_qms_scope.QmsScopeTests.test_the_input_pack_is_frozen_when_the_review_is_held",
+      "test_qms_scope.QmsScopeTests.test_a_device_review_counts_only_that_device"],
+     []),
 ]
 
 

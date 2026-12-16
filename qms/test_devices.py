@@ -167,8 +167,8 @@ class DeviceScopingTests(Base):
         self.assertEqual(AuditEvent.for_object(s).last().changes["devices"], {"added": ["SKN"]})
 
     def test_records_must_have_a_device(self):
-        from django.db import IntegrityError
-        with self.assertRaises(IntegrityError):
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):  # only QMS_SCOPE_TYPES may have no device
             Record.objects.create(record_type=wf.PROBLEM_REPORT, title="orphan")
 
 

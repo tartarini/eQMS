@@ -31,7 +31,7 @@ def registers(request):
     """The QMS registers at a glance."""
     devices = accessible_devices(request.user)
     objectives = scope(QualityObjective.objects.all(), request, allow_shared=True)
-    programme = scope(AuditProgrammeItem.objects.filter(active=True), request)
+    programme = scope(AuditProgrammeItem.objects.filter(active=True), request, allow_shared=True)
     return render(request, "qms/registers.html", {
         "objectives": objectives.exclude(status="retired").count(),
         "objectives_overdue": sum(o.review_overdue for o in objectives),
@@ -109,7 +109,7 @@ def objective_detail(request, ref):
 @qms_member
 def audit_programme(request):
     items = scope(AuditProgrammeItem.objects.select_related("device")
-                  .prefetch_related("audits"), request)
+                  .prefetch_related("audits"), request, allow_shared=True)
     return render(request, "qms/audit_programme.html", {"items": items})
 
 

@@ -57,7 +57,7 @@ def retention_items(within_days=None, today=None):
                                         closed_at__isnull=False).select_related("device"):
         start = record.closed_at.date()
         rows.append({"kind": "Record", "ref": record.ref, "title": record.title,
-                     "device": record.device.code, "from": start,
+                     "device": record.device_code, "from": start,
                      "until": retention_until(record.device, start),
                      "lifetime_defined": lifetime_defined(record.device)})
     from pms.models import Report  # post-market reports are QMS records too (ISO 13485 8.2.1)

@@ -111,13 +111,13 @@ def dispatch_pending(limit: int = 500) -> int:
 
 def record_created(record):
     if record.record_type == wf.INCIDENT:
-        send(f"URGENT: new {record.device.code} incident {record.ref}",
+        send(f"URGENT: new {record.device_code} incident {record.ref}",
              f"A possibly reportable incident has been opened: {record.title}\n\n"
              "Check the reporting deadline as soon as the date aware and category are set.",
              users_in_roles([wf.QA, wf.CLINICAL_SAFETY], record.device),
              path=reverse("qms:record_detail", args=[record.ref]))
     elif record.record_type == wf.COMPLAINT:
-        send(f"New {record.device.code} complaint {record.ref}",
+        send(f"New {record.device_code} complaint {record.ref}",
              f"{record.title}",
              users_in_roles([wf.QA], record.device),
              path=reverse("qms:record_detail", args=[record.ref]))
@@ -143,7 +143,7 @@ def gate_open(gate):
 
 def record_assigned(record):
     if record.owner:
-        send(f"{record.device.code} {record.ref} assigned to you",
+        send(f"{record.device_code} {record.ref} assigned to you",
              f"You are now the owner of {record.type_label} {record.ref}: {record.title}",
              [record.owner],
              path=reverse("qms:record_detail", args=[record.ref]))
@@ -159,7 +159,7 @@ def record_transitioned(record, actor):
                   if roles else [])
     if record.owner and record.owner.pk != actor.pk:
         recipients.append(record.owner)
-    send(f"{record.device.code} {record.ref} is now {record.get_status_display().lower()}",
+    send(f"{record.device_code} {record.ref} is now {record.get_status_display().lower()}",
          f"{record.type_label} {record.ref}: {record.title}\n"
          f"Moved to '{record.get_status_display()}' by {actor.get_username()}.",
          recipients,
@@ -277,7 +277,7 @@ def daily_reminders():
 
     for r in open_records:
         when = "OVERDUE" if r.next_deadline < today else "due"
-        line = f"[{r.device.code}] {r.ref} {r.title} – {when} {r.next_deadline:%d %b %Y}"
+        line = f"[{r.device_code}] {r.ref} {r.title} – {when} {r.next_deadline:%d %b %Y}"
         if r.owner:
             add(r.owner, line)
         for u in users_in_roles([wf.QA], r.device):

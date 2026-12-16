@@ -1,4 +1,4 @@
-There are twelve kinds of quality record. Each belongs to one device, moves through fixed statuses, and the next step only becomes available once the information it needs is filled in.
+There are twelve kinds of quality record. Each belongs to one device (or, for some, to the whole QMS), moves through fixed statuses, and the next step only becomes available once the information it needs is filled in.
 
 | Record | Use it for | Statuses |
 | --- | --- | --- |
@@ -14,6 +14,13 @@ There are twelve kinds of quality record. Each belongs to one device, moves thro
 | Design Control (DES) | A design input, design output or design review, approved before use (ISO 13485 7.3) | Draft → In review → Closed (approved) or Rejected |
 | Field Safety Notice (FSN) | An advisory notice or field safety corrective action (ISO 13485 7.2.3, 8.3.3) | Draft → Approved → Issued → Closed (or Rejected) |
 | Software Release (REL) | A released version: build, contents, verification, known anomalies and QA's release authorisation (ISO 13485 7.3.8, 7.5.1, 8.2.6; IEC 62304 5.8) | Draft → Verified → Closed (released) or Rejected (withdrawn) |
+
+## Records about the whole QMS
+
+Change Requests, CAPAs, internal audits and management reviews can be about the QMS itself rather than one device: choose **Whole QMS (no device)** as the device. Every QMS member can see them, and the roles they need can be held on any device.
+
+- A **Change Request** for the QMS itself (a new or changed process or procedure) needs **Impact on the QMS** and **Impact on devices** instead of a software item before QA approves it (ISO 13485 4.1.4, 5.4.2).
+- A **management review** for the whole QMS covers the records of every device.
 
 ## Working on a record
 
@@ -102,6 +109,12 @@ Post-market surveillance tasks are created automatically 30 days before they're 
 1. Open the activity and click **Start**.
 2. Record what you reviewed and found under **Investigation summary / findings**. Raise and link any Problem Report, CAPA or Change Request.
 3. **Submit for review**. QA either approves it with a signature or sends it back with a comment.
+
+## Management review inputs
+
+A management review shows its **Review input pack**: the inputs ISO 13485 5.6.2 lists, compiled from the QMS since the last closed review of the same scope (or the last 12 months). They cover post-market reports, complaints, incidents and field safety notices, audits, quality objectives, problem reports and releases, CAPAs, follow-up of the previous review's actions, changes and supplier evaluations.
+
+Before the review is held the pack is a live preview. When QA records the review as held, the pack is frozen on the record and never changes. Write recommendations for improvement and new or revised regulatory requirements under **Review inputs**.
 
 ## Internal audits, management reviews and nonconforming product
 
