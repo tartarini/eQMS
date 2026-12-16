@@ -101,6 +101,8 @@ PAGE_HELP = {
     "appointment_edit": ("registers", "appointments"),
     "retention": ("registers", "retention-decisions"),
     "conformity_checklist": ("registers", "conformity-checklists"),
+    "deployments": ("devices", "releases-and-deployments"),
+    "deployment_edit": ("devices", "releases-and-deployments"),
     "conformity_edit": ("registers", "conformity-checklists"),
     # risk
     "hazard_list": ("risk", ""),
@@ -271,6 +273,19 @@ FIELD_HELP = {
                                 "verification and validation activities and who is responsible. "
                                 "For verification and validation: the pass criteria, set before "
                                 "testing."),
+        "build_reference": ("Build", "The build that is released, so it can be found again: the CI "
+                     "run, the commit and the image tag."),
+        "artifact_checksum": ("Artifact checksum", "The SHA-256 of the released file, or the "
+                              "container image digest. It identifies exactly what was released."),
+        "udi_di": ("UDI-DI", "The UDI device identifier of this software version. Required "
+                   "when the device has a Basic UDI-DI: a new UDI-DI is needed when a change "
+                   "affects the device's identification."),
+        "ifu_version": ("Instructions for use version", "The labelling and instructions for "
+                        "use released with this version."),
+        "known_anomalies": ("Known residual anomalies", "Every open Problem Report on the "
+                            "device that this release doesn't fix, each with why it is "
+                            "acceptable to release with it (IEC 62304 5.8.3). Write 'None' if "
+                            "there are none."),
         "change_significance": ("Change significance", "Whether the change affects the "
                                 "device's safety, performance, intended purpose or the basis of "
                                 "its conformity assessment (ISO 13485 7.3.9). Decided before the "

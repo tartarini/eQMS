@@ -69,6 +69,11 @@ def _version_approvals(version):
     return ", ".join(f"{s.signer_name} {s.signed_at:%d %b %Y}" for s in sigs) or "—"
 
 
+def _release_authorisation(release):
+    sig = release.signatures.filter(meaning="Release authorisation").order_by("-signed_at").first()
+    return f"{sig.signer_name} {sig.signed_at:%d %b %Y}" if sig else "—"
+
+
 def gather(device: Device) -> dict:
     today = date.today()
     hazards = list(device.hazards.exclude(status="retired").prefetch_related(
@@ -81,6 +86,9 @@ def gather(device: Device) -> dict:
         releases[cr.fix_version or "unversioned"].append(cr)
     release_rows = sorted(releases.items(), key=lambda kv: max(c.closed_at for c in kv[1]),
                           reverse=True)
+
+    software_releases = list(records.filter(record_type=wf.RELEASE, status="closed")
+                             .order_by("-closed_at"))
 
     sections = {code: _effective_docs(device, code) for code, _ in TECH_FILE_SECTIONS if code}
     tagged_docs = device.documents.exclude(tech_file_section="").filter(obsolete=False)
@@ -97,6 +105,7 @@ def gather(device: Device) -> dict:
         "soup": list(device.soup_items.filter(active=True).select_related("supplier")),
         "conformity": list(device.conformity_requirements.all()),
         "releases": release_rows,
+        "software_releases": software_releases,
         "open_anomalies": list(open_records.filter(record_type=wf.PROBLEM_REPORT)
                                .order_by("ref")),
         "complaints": list(records.filter(record_type=wf.COMPLAINT).order_by("created_at")),
@@ -141,6 +150,11 @@ def completeness_checks(device: Device, data: dict = None) -> list:
         add("warning", "1", "Classification rationale (rule applied) is missing.")
     if not device.software_safety_class:
         add("error", "3", "IEC 62304 software safety class is not set.")
+    current = device.current_version.strip()
+    if current and not any(r.software_version == current
+                           for r in data.get("software_releases", [])):
+        add("warning", "3", f"No authorised Software Release record for the current version "
+                            f"{current}.")
     for field, label in [("basic_udi_di", "Basic UDI-DI"), ("current_version",
                          "Current software version"), ("standards_applied", "Standards applied"),
                          ("intended_users", "Intended users"),
@@ -323,6 +337,15 @@ def build_outline(device: Device, data: dict, checks: list, meta: dict) -> list:
            "Last anomaly review", "Known anomalies"],
           [[s.name, s.version, s.supplier, s.software_item, s.safety_class,
             s.licence, s.last_anomaly_review, s.known_anomalies] for s in data["soup"]])
+    h2("Software releases")
+    p("Authorised releases (IEC 62304 §5.8; ISO 13485 7.3.8, 7.5.1, 8.2.6).")
+    table(["Release", "Version", "Build", "Checksum", "UDI-DI", "Instructions for use",
+           "Authorised", "Includes", "Known residual anomalies"],
+          [[r.ref, r.software_version, r.build_reference, r.artifact_checksum, r.udi_di, r.ifu_version,
+            _release_authorisation(r),
+            ", ".join(link.target.ref for link in r.outgoing_links.filter(link_type="includes")),
+            r.known_anomalies] for r in data.get("software_releases", [])],
+          empty="No authorised Software Release records.")
     h2("Release and change history")
     rows = []
     for version, crs in data["releases"]:

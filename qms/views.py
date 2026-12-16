@@ -162,7 +162,22 @@ def record_detail(request, ref):
         "doc_versions": record.document_versions.select_related("document"),
         "risk_controls": record.risk_controls.select_related("hazard"),
         "pms_reports": list(record.pms_reports.all()),
+        "sites": _sites_for(record),
     })
+
+
+def _sites_for(record):
+    """Where a release runs; for a field safety notice, the sites running the affected version
+    (ISO 13485 7.5.9, 8.3.3). None when it doesn't apply."""
+    from .models import Deployment
+    if record.record_type == wf.RELEASE:
+        return list(record.deployments.order_by("site"))
+    if record.record_type == wf.FIELD_SAFETY:
+        versions = [v.strip() for v in record.software_version.split(",") if v.strip()]
+        return list(Deployment.objects.filter(
+            device=record.device, retired_on__isnull=True,
+            release__software_version__in=versions).select_related("release").order_by("site"))
+    return None
 
 
 @qms_member

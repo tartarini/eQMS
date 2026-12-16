@@ -1,4 +1,4 @@
-There are ten kinds of quality record. Each belongs to one device, moves through fixed statuses, and the next step only becomes available once the information it needs is filled in.
+There are twelve kinds of quality record. Each belongs to one device, moves through fixed statuses, and the next step only becomes available once the information it needs is filled in.
 
 | Record | Use it for | Statuses |
 | --- | --- | --- |
@@ -12,6 +12,8 @@ There are ten kinds of quality record. Each belongs to one device, moves through
 | Management Review (MR) | The top-management review of the QMS: inputs considered, decisions and resource needs (ISO 13485 5.6) | Planned → Held → Closed |
 | Nonconforming Product (NC) | Product or software output that does not meet requirements, with its disposition and verification (ISO 13485 8.3) | Open → Evaluation → Disposition → Verification → Closed (or Rejected) |
 | Design Control (DES) | A design input, design output or design review, approved before use (ISO 13485 7.3) | Draft → In review → Closed (approved) or Rejected |
+| Field Safety Notice (FSN) | An advisory notice or field safety corrective action (ISO 13485 7.2.3, 8.3.3) | Draft → Approved → Issued → Closed (or Rejected) |
+| Software Release (REL) | A released version: build, contents, verification, known anomalies and QA's release authorisation (ISO 13485 7.3.8, 7.5.1, 8.2.6; IEC 62304 5.8) | Draft → Verified → Closed (released) or Rejected (withdrawn) |
 
 ## Working on a record
 
@@ -105,6 +107,15 @@ Post-market surveillance tasks are created automatically 30 days before they're 
 - **Management review:** QA records the review as held once the inputs are written down. The decisions and resource needs are recorded and **Top management** closes it with a signature (ISO 13485 5.6). If the review decided on actions, set **Actions decided** to Yes and link the CAPA or Change Request that carries them first. The review is recorded against one device; for a multi-device organisation, record a review on each device or keep the QMS-wide minutes as a document.
 - **Nonconforming product:** QA records the disposition with a signature from someone other than the person who created the record. A **use as is under concession** disposition needs a written justification and the risk file checked first. The disposition is then verified before the record closes.
 - **Design control:** a design and development plan, input, output, verification or validation is submitted for review with its acceptance criteria, and QA approves it with a signature from someone other than the person who created it. A design review also needs its participants and date. Design verification and validation also need their results under **Verification evidence**, and the **Software version** they were done on. Approved design records are locked; a change to them goes through a Change Request.
+
+## Release software
+
+1. Create a **Software Release** for the device with the version, the build (CI run, commit, image tag) and the checksum or image digest of what is released.
+2. Link the Change Requests and Problem Reports it contains with **includes**. Each must be verified first: a Change Request *Verified* or *Closed*, a Problem Report in *Verification* or later.
+3. Add the verification evidence (the OQ or test run for this build), then **Mark verified**.
+4. Fill in the instructions for use version and the **Known residual anomalies**: every open Problem Report the release doesn't fix, each with why it is acceptable, or *None*. If the device has a Basic UDI-DI, give the release its UDI-DI.
+5. QA, other than the author, **Authorises release** with a signature. The record is then locked; its status shows *Closed*, meaning released.
+6. Record where it runs under the device's **Releases and deployments**.
 
 ## Field safety notices
 

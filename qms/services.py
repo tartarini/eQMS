@@ -845,6 +845,7 @@ REGISTER_EDITORS = {
     "CompetenceRecord": (wf.QA,),
     "Appointment": (wf.QA, wf.TOP_MANAGEMENT),
     "ConformityRequirement": wf.ANY_ROLE,
+    "Deployment": wf.ANY_ROLE,
 }
 
 

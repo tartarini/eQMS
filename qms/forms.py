@@ -8,7 +8,7 @@ from django.core.validators import MaxValueValidator
 
 from . import workflow as wf
 from .models import (AUTHORISED_REP_ROLE, MANUFACTURER_ROLE, OPERATOR_ROLE_LABELS,
-                     OPERATOR_ROLES, Appointment, Attachment, AuditProgrammeItem, CompetenceRecord,
+                     OPERATOR_ROLES, Appointment, Attachment, Deployment, AuditProgrammeItem, CompetenceRecord,
                      ConformityRequirement, Device, Document, DocumentLink, DocumentVersion,
                      Hazard, Organisation, QualityObjective, Record, RecordLink, RetentionDecision,
                      RiskControl, SoupItem, Supplier, TrainingAssignment, join_operator_roles,
@@ -641,6 +641,24 @@ class CompetenceAssessmentForm(forms.Form):
     next_review = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}),
                                   label="Next review")
     password = forms.CharField(**PASSWORD)
+
+
+class DeploymentForm(forms.ModelForm):
+    class Meta:
+        model = Deployment
+        fields = ["release", "site", "deployed_on", "retired_on", "notes"]
+        widgets = {"deployed_on": forms.DateInput(attrs={"type": "date"}),
+                   "retired_on": forms.DateInput(attrs={"type": "date"}),
+                   "notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, device=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if device is not None:
+            self.instance.device = device
+            self.fields["release"].queryset = Record.objects.filter(
+                device=device, record_type=wf.RELEASE, status="closed").order_by("-closed_at")
+        self.fields["release"].label_from_instance = \
+            lambda r: f"{r.software_version} ({r.ref})"
 
 
 class AppointmentForm(forms.ModelForm):

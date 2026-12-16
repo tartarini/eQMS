@@ -237,7 +237,8 @@ AUDITED_FIELDS = [
     "nc_disposition", "concession_justification", "design_element", "acceptance_criteria",
     "capa_type", "no_investigation_reason", "audit_findings", "actions_raised", "fsca_action",
     "fsca_recipients", "issued_on", "audit_programme_id", "change_significance",
-    "notify_regulator", "significance_rationale",
+    "notify_regulator", "significance_rationale", "build_reference", "artifact_checksum", "udi_di",
+    "ifu_version", "known_anomalies",
 ]
 
 
@@ -358,6 +359,24 @@ class Record(models.Model):
         "Significance rationale", blank=True,
         help_text="Why the change is or isn't significant, and why notification is or isn't "
                   "needed.")
+
+    # Software release (7.3.8, 7.5.1, 7.5.8, 8.2.6; IEC 62304 5.8)
+    build_reference = models.CharField(
+        "Build", max_length=100, blank=True,
+        help_text="The build that is released: CI run, commit, image tag.")
+    artifact_checksum = models.CharField(
+        "Artifact checksum", max_length=200, blank=True,
+        help_text="SHA-256 (or image digest) of the released artifact, so it can be identified.")
+    udi_di = models.CharField(
+        "UDI-DI", max_length=60, blank=True,
+        help_text="The UDI device identifier of this software version.")
+    ifu_version = models.CharField(
+        "Instructions for use version", max_length=50, blank=True,
+        help_text="The labelling and instructions for use that go with this release.")
+    known_anomalies = models.TextField(
+        "Known residual anomalies", blank=True,
+        help_text="Each open Problem Report not fixed in this release, and why it is acceptable "
+                  "(IEC 62304 5.8.3). Write 'None' if there are none.")
 
     # CAPA type (8.5.2 corrective, 8.5.3 preventive)
     capa_type = models.CharField(
@@ -504,6 +523,7 @@ class RecordLink(models.Model):
         ("escalated_to", "escalated to"),
         ("triggered", "triggered"),
         ("verified_by", "is verified by"),
+        ("includes", "includes"),            # a Software Release includes a CR or PR
     ]
     source = models.ForeignKey(Record, on_delete=models.PROTECT, related_name="outgoing_links")
     target = models.ForeignKey(Record, on_delete=models.PROTECT, related_name="incoming_links")

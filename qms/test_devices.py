@@ -95,6 +95,9 @@ class Base(TestCase):
                                        verified_on=__import__("datetime").date.today())
         soup.devices.add(self.dev)
         self.complete_checklist()
+        release = Record.objects.create(device=self.dev, record_type=wf.RELEASE, title="2.3.1",
+                                        software_version="2.3.1", created_by=self.eng)
+        Record.objects.filter(pk=release.pk).update(status="closed")  # an authorised release
 
     def complete_checklist(self, device=None):
         from . import conformity
