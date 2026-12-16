@@ -1,0 +1,129 @@
+# {{ ansible_managed }}
+# Sites of the shared proxy (deploy/edge/) on {{ ansible_host | default(inventory_hostname) }}, one per domain,
+# forwarding each instance's path to its app. deploy/edge/entrypoint.sh replaces @CERT:name@ and
+# @KEY:name@ with the certificate in /etc/letsencrypt/live/name/, or a temporary self-signed one.
+# The rules for each instance are those of a single-instance server (deploy/apache/qms.conf.template):
+# keep the two in step.
+#
+# Instances:
+{% for i in qms_shared_instances %}
+#   {{ i.host }}: https://{{ i.domain }}{{ i.prefix }}/ -> {{ i.alias }}:8000, admin on localhost:{{ i.admin_port }}
+{% endfor %}
+
+# Requests for any other name (the first virtual host on each port is the default): not found,
+# rather than one of the instances.
+<VirtualHost *:80>
+    ServerName default.invalid
+    RewriteEngine On
+    RewriteRule ^ - [R=404,L]
+</VirtualHost>
+<VirtualHost *:443>
+    ServerName default.invalid
+    SSLEngine on
+    SSLCertificateFile @CERT:default.invalid@
+    SSLCertificateKeyFile @KEY:default.invalid@
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    Header onsuccess unset Server
+    RewriteEngine On
+    RewriteRule ^ - [R=404,L]
+</VirtualHost>
+{% for domain, group in qms_shared_instances | groupby('domain') %}
+{%   set sites = group | sort(attribute='prefix', reverse=true) %}
+{%   set cert = sites[0].tls_name if sites[0].letsencrypt_dir else domain %}
+
+# ---- {{ domain }} --------------------------------------------------------------------------
+<VirtualHost *:80>
+    ServerName {{ domain }}
+    Alias /.well-known/acme-challenge/ /var/www/certbot/.well-known/acme-challenge/
+    <Directory /var/www/certbot/.well-known/acme-challenge/>
+        Require all granted
+    </Directory>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName {{ domain }}
+
+    SSLEngine on
+    SSLCertificateFile @CERT:{{ cert }}@
+    SSLCertificateKeyFile @KEY:{{ cert }}@
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLHonorCipherOrder off
+    SSLSessionTickets off
+    SSLUseStapling off
+
+    # The app sends HSTS, nosniff, Referrer-Policy and X-Frame-Options itself (settings.py);
+    # Apache adds the one it does not, and hides the Server header the app's server sends.
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header onsuccess unset Server
+
+    # Tells the app the request arrived over HTTPS (settings.SECURE_PROXY_SSL_HEADER).
+    RequestHeader set X-Forwarded-Proto "https"
+
+{%   if sites | length == 1 and sites[0].prefix %}
+    RedirectMatch 302 ^/$ {{ sites[0].prefix }}/
+{%   endif %}
+    # Uploaded files are only ever served through login-protected app views, and the
+    # administration pages are reached only through the SSH tunnel (the sites below).
+    RewriteEngine On
+{%   for i in sites %}
+    RewriteRule ^{{ i.prefix }}/(media|admin)(/|$) - [R=404,L]
+{%   endfor %}
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyTimeout 180
+{%   for i in sites %}
+    # {{ i.host }}
+{%     if i.prefix %}
+    RedirectMatch 301 ^{{ i.prefix }}$ {{ i.prefix }}/
+{%     endif %}
+    ProxyPass {{ i.prefix }}/ http://{{ i.alias }}:8000/ retry=0
+    ProxyPassReverse {{ i.prefix }}/ http://{{ i.alias }}:8000/
+{%   endfor %}
+
+    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml
+</VirtualHost>
+{% endfor %}
+{% for i in qms_shared_instances %}
+
+# Administration site of {{ i.host }} for SSH tunnels: https://localhost:{{ i.admin_port }}{{ i.prefix }}/admin/
+# (scripts/remote.sh tunnel). The certificate is self-signed, so the browser warns once.
+Listen {{ i.admin_port }}
+<VirtualHost *:{{ i.admin_port }}>
+    ServerName localhost
+
+    SSLEngine on
+    SSLCertificateFile /usr/local/apache2/tls/admin.crt
+    SSLCertificateKeyFile /usr/local/apache2/tls/admin.key
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLHonorCipherOrder off
+    SSLSessionTickets off
+
+    # No HSTS here: it would pin every localhost port to HTTPS in the operator's browser.
+    Header onsuccess unset Strict-Transport-Security
+    Header onsuccess unset Server
+
+    RequestHeader set X-Forwarded-Proto "https"
+
+    RewriteEngine On
+    RewriteRule ^{{ i.prefix }}/media(/|$) - [R=404,L]
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyTimeout 180
+{%   if i.prefix %}
+    RedirectMatch 301 ^{{ i.prefix }}$ {{ i.prefix }}/
+{%   endif %}
+    ProxyPass {{ i.prefix }}/ http://{{ i.alias }}:8000/ retry=0
+    ProxyPassReverse {{ i.prefix }}/ http://{{ i.alias }}:8000/
+{%   if i.prefix %}
+    # Django's admin builds its CSS and JavaScript links without the prefix, so they arrive as
+    # /static/... Serve them here too, or the admin pages render unstyled.
+    ProxyPass /static/ http://{{ i.alias }}:8000/static/ retry=0
+    ProxyPassReverse /static/ http://{{ i.alias }}:8000/static/
+{%   endif %}
+</VirtualHost>
+{% endfor %}

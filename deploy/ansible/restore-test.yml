@@ -10,10 +10,15 @@
   become: true
   become_user: "{{ deploy_user }}"
   gather_facts: false
+  serial: 1             # one instance at a time on a server with several
+
+  pre_tasks:
+    - name: Work out this instance and the others on its server
+      ansible.builtin.import_tasks: tasks/instance.yml
 
   vars:
-    net: samd_qms_restore_test
-    pg: samd_qms_restore_db
+    net: "{{ qms_project }}_restore_test"
+    pg: "{{ qms_project }}_restore_db"
     pw: "{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_letters', 'digits'], length=32) }}"
     image: "{{ qms_image }}:{{ qms_version }}"
 

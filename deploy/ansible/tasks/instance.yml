@@ -1,0 +1,96 @@
+# Names, folders and secrets of this SAMD_QMS instance, and of every other instance on the same
+# server. Included first by provision.yml, deploy.yml and restore-test.yml.
+#
+# Each inventory host is one instance (one device's QMS). Hosts with the same address
+# (ansible_host) share a server: each gets its own Compose project, folder, database, files,
+# backups and admin tunnel port, and one shared proxy (deploy/edge/) serves them all.
+#
+#   qms_instance   ""          the server's only (or original) instance: /opt/samd_qms,
+#                              /var/backups/samd_qms, project samd_qms - as before instances
+#                  "predictte" /opt/samd_qms_predictte, /var/backups/samd_qms_predictte,
+#                              project samd_qms_predictte
+#   qms_shared_proxy           true on every instance of a server with several (deploy/edge/)
+#   qms_admin_port             loopback port of the admin tunnel; unique on the server
+#
+# qms_dir and backup_host_dir follow from qms_instance unless set in host_vars.
+
+- name: List the instances on this server
+  ansible.builtin.set_fact:
+    qms_server_instances: >-
+      {%- set address = ansible_host | default(inventory_hostname) -%}
+      {%- set out = [] -%}
+      {%- for h in groups['qms'] if (hostvars[h].ansible_host | default(h)) == address -%}
+      {%-   set v = hostvars[h] -%}
+      {%-   set name = v.qms_instance | default('') | string -%}
+      {%-   set project = 'samd_qms' ~ ('_' ~ name if name else '') -%}
+      {%-   set p = (v.qms_url_prefix | default('') | string).strip('/') -%}
+      {%-   set domain = v.qms_domain | default(h) -%}
+      {%-   set _ = out.append({
+                'host': h,
+                'instance': name,
+                'project': project,
+                'dir': v.qms_dir | default('/opt/' ~ project),
+                'backups': v.backup_host_dir | default('/var/backups/' ~ project),
+                'domain': domain,
+                'prefix': '/' ~ p if p else '',
+                'alias': project | replace('_', '-') ~ '-app',
+                'admin_port': v.qms_admin_port | default(8443) | int,
+                'shared': v.qms_shared_proxy | default(false) | bool,
+                'letsencrypt_dir': v.qms_letsencrypt_dir | default(''),
+                'tls_name': v.qms_tls_name | default('') or domain,
+            }) -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Work out this instance's names and folders
+  ansible.builtin.set_fact:
+    qms_self: "{{ qms_server_instances | selectattr('host', 'equalto', inventory_hostname) | first }}"
+
+- name: Set this instance's names, folders and secrets
+  ansible.builtin.set_fact:
+    qms_instance: "{{ qms_self.instance }}"
+    qms_project: "{{ qms_self.project }}"
+    qms_dir: "{{ qms_self.dir }}"
+    backup_host_dir: "{{ qms_self.backups }}"
+    qms_url_prefix: "{{ qms_self.prefix }}"
+    qms_app_alias: "{{ qms_self.alias }}"
+    qms_admin_port: "{{ qms_self.admin_port }}"
+    qms_shared_proxy: "{{ qms_self.shared }}"
+    qms_edge_dir: "{{ qms_edge_dir | default('/opt/samd_qms_edge') }}"
+    qms_shared_instances: "{{ qms_server_instances | selectattr('shared') | list }}"
+    # The original instance keeps the vault's values. Every other instance gets its own,
+    # derived from them, so no two instances share a secret key or database password.
+    qms_django_secret_key: >-
+      {{ vault_django_secret_key | default('') if not qms_self.instance
+         else (vault_django_secret_key | default('') ~ ':' ~ qms_self.project) | hash('sha512') }}
+    qms_postgres_password: >-
+      {{ vault_postgres_password | default('') if not qms_self.instance
+         else (vault_postgres_password | default('') ~ ':' ~ qms_self.project) | hash('sha256') }}
+    # Off-site copies: each named instance in its own sub-folder of an rsync target.
+    qms_offsite_target: >-
+      {{ (backup_offsite_target | default('')) ~ (qms_self.instance ~ '/'
+         if qms_self.instance and backup_offsite_target | default('') else '') }}
+  no_log: true
+
+- name: Check the instances on this server do not collide
+  ansible.builtin.assert:
+    that:
+      - qms_instance is match('^([a-z0-9]{1,20})?$')
+      - qms_server_instances | map(attribute='instance') | unique | length == qms_server_instances | length
+      - qms_server_instances | map(attribute='dir') | unique | length == qms_server_instances | length
+      - qms_server_instances | map(attribute='backups') | unique | length == qms_server_instances | length
+      - qms_server_instances | map(attribute='admin_port') | unique | length == qms_server_instances | length
+      - >-
+        qms_server_instances | map(attribute='domain') | zip(qms_server_instances | map(attribute='prefix'))
+        | map('join', ' ') | unique | length == qms_server_instances | length
+      - qms_server_instances | length == 1 or qms_server_instances | rejectattr('shared') | list | length == 0
+      - qms_shared_instances | map(attribute='letsencrypt_dir') | unique | length <= 1
+      - qms_admin_port | int >= 1024 and qms_admin_port | int < 65536 and qms_admin_port | int not in [8000]
+    fail_msg: >-
+      Instances on {{ ansible_host | default(inventory_hostname) }} collide or are misconfigured:
+      {{ qms_server_instances | map(attribute='host') | join(', ') }}. Each needs its own
+      qms_instance (lower-case letters and digits; "" for at most one), qms_admin_port,
+      domain and path (qms_domain, qms_url_prefix), and folders (do not set qms_dir or
+      backup_host_dir in group_vars). A server with several instances needs
+      qms_shared_proxy: true on all of them, and the same qms_letsencrypt_dir.
+      See docs/deployment.md, "Several instances on one server".

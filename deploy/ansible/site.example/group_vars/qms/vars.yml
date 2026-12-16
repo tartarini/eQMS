@@ -37,9 +37,15 @@ sso_github_client_id: ""
 sso_orcid_client_id: ""
 sso_linkedin_client_id: ""
 
+# --- instances (several on one server: see inventory.ini and docs/deployment.md) -----
+# Set these in host_vars/<host>.yml, never here: they must differ between instances.
+#   qms_instance: predictte     # "" (default) = /opt/samd_qms; "predictte" = /opt/samd_qms_predictte
+#   qms_shared_proxy: true      # on every instance of a server that runs several
+#   qms_admin_port: 8444        # admin tunnel port, unique on the server (default 8443)
+# The application and backup folders follow from qms_instance (/opt/samd_qms_<instance>,
+# /var/backups/samd_qms_<instance>); do not set qms_dir or backup_host_dir in this file.
+
 # --- server ----------------------------------------------------------------------
-qms_dir: /opt/samd_qms
-backup_host_dir: /var/backups/samd_qms
 backup_retention_days: 30
 gunicorn_workers: 3
 deploy_user: qmsdeploy                         # owns /opt/samd_qms; member of docker group

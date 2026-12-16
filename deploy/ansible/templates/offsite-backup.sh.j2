@@ -2,7 +2,7 @@
 # {{ ansible_managed }}
 # Copy the server's backups off-site (finding F5), nightly from cron and on demand
 # (scripts/remote.sh offsite-backup). Method: {{ backup_offsite_method }}.
-#   rsync  - to another VM or server over SSH ({{ backup_offsite_target or 'unset' }})
+#   rsync  - to another VM or server over SSH ({{ qms_offsite_target or 'unset' }})
 #   gdrive - to a Google shared drive with rclone, encrypted before it leaves this server
 # New backup folders are copied; nothing already off-site is changed. Copies older than
 # {{ backup_offsite_keep_days }} days are then removed off-site. A failure emails QMS_ALERT_EMAILS.
@@ -13,7 +13,7 @@ KEEP_DAYS="{{ backup_offsite_keep_days }}"
 LOG="{{ qms_dir }}/OFFSITE.log"
 COMPOSE="docker compose --project-directory {{ qms_dir }} -f {{ qms_dir }}/compose.prod.yaml"
 
-exec 9>"/tmp/samd_qms_offsite.lock"
+exec 9>"/tmp/{{ qms_project }}_offsite.lock"
 flock -n 9 || { echo "another off-site copy is running"; exit 0; }
 
 out="$(mktemp)"
@@ -21,12 +21,12 @@ trap 'rm -f "$out"' EXIT
 
 copy() {
 {% if backup_offsite_method == 'rsync' %}
-  local target="{{ backup_offsite_target }}"
+  local target="{{ qms_offsite_target }}"
   local host="${target%%:*}" path="${target#*:}"
   rsync -a --exclude '*.partial' -e "ssh -o BatchMode=yes" "$SRC/" "$target"
   # shellcheck disable=SC2029  # path and days are expanded here on purpose
   ssh -o BatchMode=yes "$host" \
-    "find '$path' -mindepth 1 -maxdepth 1 -type d -mtime +$KEEP_DAYS -exec rm -rf {} +"
+    "mkdir -p '$path' && find '$path' -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +$KEEP_DAYS -exec rm -rf {} +"
 {% elif backup_offsite_method == 'gdrive' %}
   rclone copy "$SRC" offsite: --exclude '*.partial/**' --log-level ERROR
   rclone delete offsite: --min-age "${KEEP_DAYS}d" --log-level ERROR

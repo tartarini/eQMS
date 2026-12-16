@@ -1,6 +1,7 @@
 # Deploy (or upgrade to) a SAMD_QMS release on a provisioned server.
 #
 #   ansible-playbook deploy.yml --limit production -e qms_version=1.0.0
+#   ansible-playbook deploy.yml --limit predictte.samd.shef.ac.uk -e qms_version=1.0.0  # one instance
 #
 # Sequence, so a release is controlled and recoverable:
 #   1. check secrets are real          5. apply database migrations
@@ -10,6 +11,9 @@
 #
 # To roll back: deploy the previous qms_version. If the new release ran migrations, restore
 # the "pre-deploy" backup first (see docs/deployment.md) - migrations are not reversed.
+#
+# Several instances on one server (tasks/instance.yml): each is deployed on its own, in turn, and
+# the shared proxy (deploy/edge/) is brought up to date with the list of instances each time.
 - name: Deploy SAMD_QMS
   hosts: qms
   gather_facts: false
@@ -21,8 +25,15 @@
     # allowed to become the deploy user.
     ansible_user: "{{ deploy_user }}"
     compose: "docker compose --project-directory {{ qms_dir }} -f {{ qms_dir }}/compose.prod.yaml"
+    edge: >-
+      docker compose --project-directory {{ qms_edge_dir }} -f {{ qms_edge_dir }}/compose.edge.yaml
+      -f {{ qms_edge_dir }}/compose.ports.yaml
+    edge_network: samd_qms_edge
 
   pre_tasks:
+    - name: Work out this instance and the others on its server
+      ansible.builtin.import_tasks: tasks/instance.yml
+
     - name: Refuse to deploy with missing or placeholder secrets
       ansible.builtin.assert:
         that:
@@ -63,6 +74,13 @@
         fail_msg: "Deploy a specific, validated release tag (qms_version), not '{{ qms_version }}'."
 
   tasks:
+    - name: Create the network the shared proxy reaches the apps on (no route out)
+      ansible.builtin.shell: >
+        docker network inspect {{ edge_network }} >/dev/null 2>&1 ||
+        docker network create --internal {{ edge_network }}
+      register: edge_net
+      changed_when: "edge_net.stdout | length > 0"
+
     - name: Install the Compose file
       ansible.builtin.copy:
         src: ../compose.prod.yaml
@@ -136,16 +154,76 @@
       ansible.builtin.command: "{{ compose }} up -d --remove-orphans --wait"
       changed_when: true
 
+    - name: Bring the shared proxy up to date
+      when: qms_shared_proxy | bool
+      block:
+        - name: Check the shared proxy's folder exists (made by provision.yml)
+          ansible.builtin.stat:
+            path: "{{ qms_edge_dir }}"
+          register: edge_dir
+          failed_when: not (edge_dir.stat.isdir | default(false) and edge_dir.stat.writeable | default(false))
+          # stat runs as the deploy user, so writeable is checked for that user.
+
+        - name: Install the shared proxy's Compose file and entrypoint
+          ansible.builtin.copy:
+            src: "../edge/{{ item }}"
+            dest: "{{ qms_edge_dir }}/{{ item }}"
+            mode: "0640"
+          loop: [compose.edge.yaml, entrypoint.sh]
+
+        - name: Install the Apache image and base configuration for the shared proxy
+          ansible.builtin.copy:
+            src: ../apache/
+            dest: "{{ qms_edge_dir }}/apache/"
+            mode: "0640"
+            directory_mode: "0750"
+
+        - name: Write the shared proxy's sites, ports and settings
+          ansible.builtin.template:
+            src: "templates/{{ item.src }}"
+            dest: "{{ qms_edge_dir }}/{{ item.dest }}"
+            mode: "0640"
+          loop:
+            - {src: edge-sites.conf.j2, dest: sites.conf.template}
+            - {src: edge-ports.yaml.j2, dest: compose.ports.yaml}
+            - {src: edge.env.j2, dest: .env}
+          register: edge_config
+
+        - name: Build the shared proxy's Apache image
+          ansible.builtin.command: "{{ edge }} build --quiet web"
+          changed_when: false
+
+        # A server that ran one instance on its own has that instance's Apache and certbot
+        # holding ports 80 and 443. Stop them so the shared proxy can take over.
+        - name: Stop this instance's own Apache and certbot (the shared proxy replaces them)
+          ansible.builtin.command: "{{ compose }} --profile standalone rm --stop --force web certbot"
+          register: standalone_rm
+          changed_when: "'Removed' in standalone_rm.stderr or 'Removing' in standalone_rm.stderr"
+
+        - name: Start the shared proxy
+          ansible.builtin.command: "{{ edge }} up -d --remove-orphans"
+          changed_when: true
+
+        - name: Reload the shared proxy with the new sites
+          ansible.builtin.command: "{{ edge }} exec -T web sh /usr/local/bin/qms-edge-entrypoint.sh reload"
+          when: edge_config.results[0].changed
+          register: edge_reload
+          until: edge_reload.rc == 0
+          retries: 5
+          delay: 3
+          changed_when: true
+
+    # From the server itself, through Apache with the real certificate, so it also works for a
+    # new instance whose DNS record does not exist yet.
     - name: Wait until the site answers over HTTPS
-      ansible.builtin.uri:
-        url: "https://{{ qms_domain }}{{ qms_url_prefix }}/healthz"
-        return_content: true
+      ansible.builtin.command: >-
+        curl -fsS --max-time 10 --resolve {{ qms_domain }}:443:127.0.0.1
+        https://{{ qms_domain }}{{ qms_url_prefix }}/healthz
       register: health
-      until: health.status == 200 and health.json.version == qms_version
+      until: health.rc == 0 and (health.stdout | from_json).version == qms_version
       retries: 30
       delay: 5
-      become: false
-      delegate_to: localhost
+      changed_when: false
 
     - name: Verify the audit trail
       ansible.builtin.command: "{{ compose }} exec -T app python manage.py verify_audit"

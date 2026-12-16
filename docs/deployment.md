@@ -256,7 +256,9 @@ approved Change Request in SAMD_QMS.
 | `db` | PostgreSQL 16 | On an internal network with no internet route and no published port |
 
 Data lives in Docker volumes `samd_qms_pgdata`, `samd_qms_media`, `samd_qms_letsencrypt` and `samd_qms_tls`, and
-backups in `/var/backups/samd_qms`.
+backups in `/var/backups/samd_qms`. A server with several instances runs `app`, `scheduler` and
+`db` once per instance (volumes `samd_qms_<instance>_*`), and `web` and `certbot` once, in the
+shared proxy (see "Several instances on one server").
 
 ### Off-site backups
 
@@ -385,6 +387,73 @@ certificate is for `<domain>` as before. Then:
 
 The prefix is also set in the app as `QMS_URL_PREFIX` (see the settings reference). Development
 and tests leave it empty.
+
+### Several instances on one server, e.g. one per device
+
+One VM can run a separate SAMD_QMS for each device, such as `https://predictte.samd.shef.ac.uk`
+next to `https://samd.shef.ac.uk/qms`. Each instance has its own database, uploaded files,
+containers, backups, off-site copies, secret key and administration port. Nothing is shared
+between them except the server and one Apache in front of them all (the shared proxy).
+
+```
+                    ┌─ shared proxy (/opt/samd_qms_edge): Apache on 80/443, certbot ──┐
+  predictte.samd…  ─┤  network samd_qms_edge (internal)                                │
+  samd…/qms        ─┘        │                               │
+              samd_qms_predictte (app, scheduler, db)   samd_qms (app, scheduler, db)
+              /opt/samd_qms_predictte                    /opt/samd_qms
+              /var/backups/samd_qms_predictte            /var/backups/samd_qms
+              admin: localhost:8444                      admin: localhost:8443
+```
+
+Each instance is one line in the inventory with the VM as `ansible_host`, and three settings in
+its host variables file:
+
+```ini
+# ../samd_shef_configuration/inventory.ini
+[production]
+qms.samd.shef.ac.uk       ansible_host=samd.shef.ac.uk ansible_user=...
+predictte.samd.shef.ac.uk ansible_host=samd.shef.ac.uk ansible_user=...
+```
+
+```yaml
+# ../samd_shef_configuration/host_vars/predictte.samd.shef.ac.uk.yml
+qms_instance: predictte      # folders, Compose project and volumes: samd_qms_predictte
+qms_shared_proxy: true       # served by the shared proxy, not its own Apache
+qms_admin_port: 8444         # admin tunnel port, unique on the server
+# The domain is the inventory name unless qms_domain is set. Certificates as for any server:
+qms_letsencrypt_dir: /etc/letsencrypt
+qms_tls_name: samd.shef.ac.uk  # the university's *.samd.shef.ac.uk certificate covers it
+```
+
+The original instance keeps `qms_instance` empty, so it keeps `/opt/samd_qms`, its volumes,
+backups, secret key and database password; add `qms_shared_proxy: true` to its host variables.
+Every other instance gets its own secret key and database password, derived from the vault's.
+Do not set `qms_dir` or `backup_host_dir` in `group_vars`: they follow from `qms_instance`. The
+playbooks refuse instances that would share a name, folder, domain and path, or admin port.
+
+Two instances can also share a domain under different paths (`qms_domain: samd.shef.ac.uk` with
+`qms_url_prefix: "/predictte"`), which needs no new DNS record. Each then gets its own cookies.
+
+To add an instance:
+
+1. DNS: a record for the new name pointing at the VM (a wildcard `*.samd.shef.ac.uk` covers every
+   device), and a certificate that covers it. A wildcard certificate covers one label only:
+   `predictte.samd.shef.ac.uk`, not `qms.predictte.samd.shef.ac.uk`.
+2. Add the inventory line and host variables above.
+3. `make provision ENV=production`: creates the instance's folders, the shared proxy's folder, and
+   allows the new admin port through SSH.
+4. `make deploy ENV=predictte.samd.shef.ac.uk VERSION=X.Y.Z`: deploys that instance only and brings
+   the shared proxy up to date. `make deploy ENV=production` deploys every instance in turn. The
+   deploy checks the site from the server itself, so it succeeds before the DNS record exists.
+5. Register the single sign-on callback for the new domain at each provider, and create its
+   first administrator: `scripts/remote.sh -e production -i predictte createsuperuser`.
+
+`scripts/remote.sh` takes `-i INSTANCE` for every command (`status`, `logs`, `backup`, `tunnel`
+on the instance's admin port, ...); without it, it works on the original instance.
+
+Moving a server from one instance to several: the first deploy with `qms_shared_proxy: true`
+stops that instance's own Apache and certbot and starts the shared proxy in their place, so the
+site is unavailable for a few seconds. Its data and volumes are not touched.
 
 ### Administration (`/admin/`) through an SSH tunnel
 

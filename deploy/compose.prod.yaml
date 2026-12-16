@@ -5,6 +5,13 @@
 #   docker compose -f compose.prod.yaml up -d
 #
 # The database is on an internal network with no route out and no published port.
+#
+# Several instances on one server (one per device, e.g. https://predictte.samd.shef.ac.uk):
+# each is its own Compose project (COMPOSE_PROJECT_NAME in .env, so its own database, files and
+# folder), started without the web and certbot services (COMPOSE_PROFILES empty). The shared
+# proxy in deploy/edge/ then serves every instance, reaching each app over the samd_qms_edge
+# network by its alias (QMS_APP_ALIAS). A server with one instance runs web and certbot itself
+# (COMPOSE_PROFILES=standalone). See docs/deployment.md, "Several instances on one server".
 name: samd_qms
 
 x-app: &app
@@ -17,7 +24,7 @@ x-app: &app
     DJANGO_CSRF_TRUSTED_ORIGINS: https://${QMS_DOMAIN}
     QMS_URL_PREFIX: ${QMS_URL_PREFIX:-}   # "" at the domain root, or e.g. /qms (see docs/deployment.md)
     QMS_BASE_URL: https://${QMS_DOMAIN}${QMS_URL_PREFIX:-}
-    QMS_ADMIN_HOSTS: localhost:8443     # Django admin only through the SSH tunnel (F7)
+    QMS_ADMIN_HOSTS: localhost:${QMS_ADMIN_PORT:-8443}   # Django admin only through the SSH tunnel (F7)
     DJANGO_DEBUG: "0"
     QMS_MIGRATE_ON_START: "0"
   volumes:
@@ -72,6 +79,12 @@ services:
   app:
     <<: *app
     # Health check comes from the image (GET /healthz).
+    networks:
+      backend:
+      web:
+      edge:
+        # The name the shared proxy uses for this instance's app (unique on the server).
+        aliases: ["${QMS_APP_ALIAS:-samd-qms-app}"]
 
   scheduler:
     <<: *app
@@ -81,6 +94,8 @@ services:
 
   web:
     # Apache 2.4 terminates HTTPS and proxies to the app. Configuration: deploy/apache/.
+    # Only on a server with one instance; with several, deploy/edge/ serves them all.
+    profiles: [standalone]
     build: ./apache
     entrypoint: ["/bin/sh", "/usr/local/bin/qms-entrypoint.sh"]
     environment:
@@ -90,7 +105,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "127.0.0.1:8443:8443"   # admin site, for SSH tunnels only (finding F7)
+      - "127.0.0.1:${QMS_ADMIN_PORT:-8443}:8443"   # admin site, for SSH tunnels only (finding F7)
     volumes:
       - ./apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro,z
       - ./apache/qms.conf.template:/etc/apache2-templates/qms.conf.template:ro,z
@@ -117,6 +132,7 @@ services:
   certbot:
     # Issues the Let's Encrypt certificate for QMS_DOMAIN, then renews it twice a day. Apache
     # picks up a renewed certificate itself (see deploy/apache/entrypoint.sh).
+    profiles: [standalone]
     image: certbot/certbot:v2.11.0
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -151,6 +167,9 @@ networks:
   backend:
     internal: true     # database traffic only; no internet access
   web:                 # Apache, certbot <-> app, and the app's outbound email and SSO calls
+  edge:                # shared proxy <-> the apps of every instance on the server (deploy/edge/)
+    name: ${QMS_EDGE_NETWORK:-samd_qms_edge}
+    external: true     # created by deploy.yml, or: docker network create --internal samd_qms_edge
 
 volumes:
   pgdata:

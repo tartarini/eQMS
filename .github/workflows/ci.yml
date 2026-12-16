@@ -145,7 +145,7 @@ jobs:
         run: pip install ansible-core shellcheck-py
 
       - name: Shell scripts
-        run: shellcheck deploy/scripts/*.sh deploy/apache/*.sh scripts/*.sh
+        run: shellcheck deploy/scripts/*.sh deploy/apache/*.sh deploy/edge/*.sh scripts/*.sh
 
       - name: Compose files
         run: |
@@ -154,6 +154,7 @@ jobs:
           QMS_IMAGE=ghcr.io/example/samd_qms QMS_VERSION=1.0.0 POSTGRES_PASSWORD=x \
           QMS_DOMAIN=qms.example.org ACME_EMAIL=ops@example.org \
             docker compose -f deploy/compose.prod.yaml config --quiet
+          ACME_EMAIL=ops@example.org docker compose -f deploy/edge/compose.edge.yaml config --quiet
 
       - name: Ansible playbooks
         working-directory: deploy/ansible

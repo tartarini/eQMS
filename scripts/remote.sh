@@ -3,7 +3,11 @@
 # Set-up and releases stay in Ansible (make provision / make deploy); this script is for
 # looking at a running server and doing the routine jobs by hand.
 #
-#   scripts/remote.sh [-e ENV] COMMAND [ARGS...]      ENV: staging (default) or production
+#   scripts/remote.sh [-e ENV] [-i INSTANCE] COMMAND [ARGS...]
+#
+#   ENV: staging (default) or production. INSTANCE: on a server with several instances (one per
+#   device), which one, e.g. -i predictte for /opt/samd_qms_predictte; default: the original
+#   instance in /opt/samd_qms. Also QMS_INSTANCE.
 #
 #   status               containers, health, disk, last deployments
 #   health               fetch https://DOMAIN/healthz from here (version, commit, status)
@@ -17,24 +21,29 @@
 #   backups              list backups on the server
 #   fetch-backup NAME    copy one backup folder here, to ./backups/ENV/NAME (contains QMS data)
 #   deployments          show DEPLOYMENTS.log
-#   tunnel               Django admin through SSH at https://localhost:8443/admin/
+#   tunnel               Django admin through SSH at https://localhost:PORT/admin/ (the
+#                        instance's admin port: 8443, or its own on a shared server)
 #   offsite-backup       copy backups off-site now (also runs nightly), then show the log
 #
 # The server is the first host under [ENV] in the site folder's inventory.ini (QMS_SITE_DIR,
 # default ../samd_shef_configuration). Override with
 # QMS_REMOTE_HOST, QMS_REMOTE_USER (default qmsdeploy), QMS_REMOTE_PORT (22),
-# QMS_REMOTE_DIR (/opt/samd_qms), QMS_REMOTE_DOMAIN (default: the host name).
+# QMS_REMOTE_DIR (/opt/samd_qms[_INSTANCE]), QMS_REMOTE_DOMAIN (default: QMS_DOMAIN in the
+# instance's .env on the server).
 # On production, commands that can change data ask for confirmation (QMS_YES=1 skips it).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_NAME=staging
+INSTANCE="${QMS_INSTANCE:-}"
 die() { printf 'remote.sh: %s\n' "$*" >&2; exit 1; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -e|--env) ENV_NAME="${2:?--env needs a name}"; shift 2 ;;
     --env=*)  ENV_NAME="${1#*=}"; shift ;;
+    -i|--instance) INSTANCE="${2:?--instance needs a name}"; shift 2 ;;
+    --instance=*)  INSTANCE="${1#*=}"; shift ;;
     *) break ;;
   esac
 done
@@ -54,12 +63,13 @@ inventory_host() {
     }' "$inv"
 }
 
+[[ "$INSTANCE" =~ ^[a-z0-9]{0,20}$ ]] || die "instance: lower-case letters and digits only"
+PROJECT="samd_qms${INSTANCE:+_$INSTANCE}"   # as deploy/ansible/tasks/instance.yml names it
 HOST="${QMS_REMOTE_HOST:-$(inventory_host)}"
 USER_="${QMS_REMOTE_USER:-qmsdeploy}"
 PORT="${QMS_REMOTE_PORT:-22}"
-DIR="${QMS_REMOTE_DIR:-/opt/samd_qms}"
-DOMAIN="${QMS_REMOTE_DOMAIN:-$HOST}"
-BACKUP_HOST_DIR="${QMS_REMOTE_BACKUPS:-/var/backups/samd_qms}"
+DIR="${QMS_REMOTE_DIR:-/opt/$PROJECT}"
+BACKUP_HOST_DIR="${QMS_REMOTE_BACKUPS:-/var/backups/$PROJECT}"
 COMPOSE="docker compose --project-directory $DIR -f $DIR/compose.prod.yaml"
 
 need_host() {
@@ -82,6 +92,9 @@ confirm_production() {
   [[ "$answer" == "$HOST" ]] || die "cancelled"
 }
 
+# A value from the instance's .env on the server (QMS_DOMAIN, QMS_URL_PREFIX, QMS_ADMIN_PORT).
+env_value() { on_server "sed -n 's/^$1=//p' $DIR/.env"; }
+
 quote_args() { local out=() a; for a in "$@"; do out+=("$(printf '%q' "$a")"); done; echo "${out[*]}"; }
 
 command="${1:-help}"
@@ -91,7 +104,9 @@ case "$command" in
     on_server "set -e
       echo '== containers'; $COMPOSE ps
       prefix=\$(sed -n 's/^QMS_URL_PREFIX=//p' $DIR/.env)
-      echo; echo '== health'; curl -fsS --max-time 10 https://$DOMAIN\$prefix/healthz || echo 'healthz FAILED'
+      domain=\$(sed -n 's/^QMS_DOMAIN=//p' $DIR/.env)
+      echo; echo '== health'
+      curl -fsS --max-time 10 --resolve \$domain:443:127.0.0.1 https://\$domain\$prefix/healthz || echo 'healthz FAILED'
       echo; echo '== disk'; df -h / $BACKUP_HOST_DIR | sed 1d
       echo; echo '== last deployments'; tail -n 5 $DIR/DEPLOYMENTS.log 2>/dev/null || echo 'none yet'
       echo; echo '== off-site backups'; tail -n 3 $DIR/OFFSITE.log 2>/dev/null || echo 'never run'"
@@ -99,8 +114,8 @@ case "$command" in
   health)
     need_host
     # The public path prefix (QMS_URL_PREFIX, e.g. /qms) is read from the server's .env.
-    prefix="$(on_server "sed -n 's/^QMS_URL_PREFIX=//p' $DIR/.env")"
-    curl -fsS --max-time 10 "https://$DOMAIN$prefix/healthz"; echo
+    domain="${QMS_REMOTE_DOMAIN:-$(env_value QMS_DOMAIN)}"
+    curl -fsS --max-time 10 "https://$domain$(env_value QMS_URL_PREFIX)/healthz"; echo
     ;;
   logs)
     on_server -t "$COMPOSE logs -f --tail=200 $(quote_args "$@")"
@@ -146,14 +161,17 @@ case "$command" in
     on_server "cat $DIR/DEPLOYMENTS.log 2>/dev/null || echo 'none yet'"
     ;;
   tunnel)
-        # /admin/ is not served publicly (finding F7). The server's Apache serves the whole app,
-    # admin included, as https://localhost:8443 on its loopback interface only, and sshd
-    # allows forwarding to that port only. Local port 8443 must be free.
+    # /admin/ is not served publicly (finding F7). The server's Apache serves the whole app,
+    # admin included, as https://localhost:PORT on its loopback interface only (8443, or one
+    # port per instance on a shared server), and sshd allows forwarding to those ports only.
+    # The same local port must be free: the app checks the host and port it is reached on.
     need_host
-    prefix="$(on_server "sed -n 's/^QMS_URL_PREFIX=//p' $DIR/.env")"
-    echo "Admin for $ENV_NAME: https://localhost:8443$prefix/admin/  (Ctrl-C closes the tunnel)"
+    prefix="$(env_value QMS_URL_PREFIX)"
+    admin_port="$(env_value QMS_ADMIN_PORT)"; admin_port="${admin_port:-8443}"
+    echo "Admin for $ENV_NAME${INSTANCE:+ ($INSTANCE)}: https://localhost:$admin_port$prefix/admin/  (Ctrl-C closes the tunnel)"
     echo "The certificate is self-signed: accept the browser warning for localhost."
-    ssh -N -o ExitOnForwardFailure=yes -p "$PORT" -L 127.0.0.1:8443:127.0.0.1:8443 "$USER_@$HOST"
+    ssh -N -o ExitOnForwardFailure=yes -p "$PORT" \
+      -L "127.0.0.1:$admin_port:127.0.0.1:$admin_port" "$USER_@$HOST"
     ;;
   offsite-backup)
     on_server "$DIR/offsite-backup.sh && tail -n 5 $DIR/OFFSITE.log"
