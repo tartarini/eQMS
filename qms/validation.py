@@ -962,6 +962,22 @@ REQUIREMENTS = [
      ["test_qms_registers.RegisterTests.test_software_is_validated_by_qa_and_flagged_when_the_version_changes",
       "test_qms_registers.RegisterTests.test_register_pages"],
      []),
+    ("URS-161", "Analysis", "The analysis page shows, for one device or the whole QMS, monthly "
+     "counts of post-market reports and records, complaints and problem reports by severity, "
+     "software item and version, CAPA ageing, audit findings, quality objectives and process "
+     "measures.", "M",
+     ["test_analysis.AnalysisTests.test_counts_and_breakdowns_follow_the_scope", "test_analysis.AnalysisTests.test_capa_ageing",
+      "test_analysis.AnalysisTests.test_analysis_page"],
+     []),
+    ("URS-162", "Analysis", "QA sets trend thresholds (count, window, limit, rationale) for a "
+     "device or every device. The daily job tells QA once when a threshold breaches; QA can "
+     "then raise one CAPA for it, carrying the count and prompting the trend-reporting "
+     "decision. Breaches appear in the management review input pack.", "H",
+     ["test_analysis.AnalysisTests.test_only_qa_sets_thresholds",
+      "test_analysis.AnalysisTests.test_a_breach_is_notified_once_and_prompts_one_capa",
+      "test_analysis.AnalysisTests.test_a_qms_wide_threshold_counts_every_device_and_raises_a_qms_capa",
+      "test_analysis.AnalysisTests.test_breaches_go_into_the_review_input_pack"],
+     []),
 ]
 
 

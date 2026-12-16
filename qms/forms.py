@@ -785,3 +785,18 @@ class SoftwareValidationForm(forms.Form):
     summary = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}),
                               label="Validation done, and where the evidence is")
     password = forms.CharField(**PASSWORD)
+
+
+class TrendThresholdForm(forms.ModelForm):
+    class Meta:
+        from .models import TrendThreshold
+        model = TrendThreshold
+        fields = ["metric", "device", "window_days", "limit", "rationale", "active"]
+        widgets = {"rationale": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .access import accessible_devices
+        devices = accessible_devices(user) if user is not None else Device.objects.all()
+        self.fields["device"].queryset = devices.filter(active=True)
+        self.fields["device"].empty_label = "All devices (whole QMS)"

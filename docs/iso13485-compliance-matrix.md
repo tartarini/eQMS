@@ -1,7 +1,7 @@
 # ISO 13485:2016 clauses 4–8: application coverage matrix
 
 Standard: BS EN ISO 13485:2016+A11:2021 (annotated copy supplied by the user).
-Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 5 of the
+Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 6 of the
 [implementation plan](iso13485-implementation-plan.md). Each remaining gap names the phase of that
 plan that closes it.
 
@@ -34,7 +34,7 @@ root and name the class or function rather than a line number, so they stay vali
 |---|---|---|---|---|
 | 4.1.1 | Document the QMS and maintain its effectiveness; document the roles the organisation undertakes (manufacturer, authorised representative, importer, distributor) | Supported | `qms/models/documents.py` (`Document`); `qms/models/organisation.py` (`OPERATOR_ROLES`); `qms/models/devices.py` (`Device.operator_roles`) | Roles recorded per device and on the organisation profile. |
 | 4.1.2 | Determine the QMS processes and their application; risk-based approach to their control; their sequence and interaction | Supported | `qms/models/registers.py` (`QmsProcess`: owner, inputs, outputs, sequence and interaction, procedures, risk); Registers → QMS processes | |
-| 4.1.3 | For each process: criteria and methods, resources, monitoring and measurement, actions to achieve planned results, records | Partial | `QmsProcess` (controls, measures, linked quality objectives, audit programme lines) | Measures are text and objectives; computed process data comes with Phase 6. |
+| 4.1.3 | For each process: criteria and methods, resources, monitoring and measurement, actions to achieve planned results, records | Supported | `QmsProcess` (controls, measures, linked quality objectives, audit programme lines); process measures on the analysis page (`qms/analysis.py`) | |
 | 4.1.4 | Changes to QMS processes: evaluate their impact on the QMS and on devices, control them | Supported | `CHANGE_REQUEST` with no device (`QMS_SCOPE_TYPES`); `_change_scope_complete` (impact on the QMS and on devices before approval); document revisions authorised by the change | |
 | 4.1.5 | Outsourced processes: monitor, ensure control, retain responsibility, written quality agreements | Partial | `qms/models/suppliers.py` (`Supplier`, signed evaluations, re-evaluation dates) | Quality agreements are not records. **Phase 7.** |
 | 4.1.6 | Document and validate software used in the QMS, proportionate to risk, before first use and after change | Supported | `QmsSoftware` (intended use, risk, validation approach, revalidation triggers; QA's signed validation per version; flagged when the version changes); `qms/validation.py` and `run_oq` for eQMS itself | |
@@ -116,18 +116,18 @@ root and name the class or function rather than a line number, so they stay vali
 
 | Clause | Requirement (summary) | Status | Evidence | Notes / gap |
 |---|---|---|---|---|
-| 8.2.1 | Feedback: gather and monitor information from production and post-production; input to risk management | Supported | `pms` app (`pms.models.Report`); `pms/services.py` (`promote`, `close`); risk register panel of flagged reports (`qms/views_risk.py`, `hazard_list`); `PMSSchedule` activities | Reports become linked QMS records. Reports stating harm or high severity are listed on the risk register and can't close without the outcome of the review. Trend analysis comes with Phase 6. |
+| 8.2.1 | Feedback: gather and monitor information from production and post-production; input to risk management | Supported | `pms` app (`pms.models.Report`); `pms/services.py` (`promote`, `close`); risk register panel of flagged reports (`qms/views_risk.py`, `hazard_list`); `PMSSchedule` activities | Reports become linked QMS records. Reports stating harm or high severity are listed on the risk register and can't close without the outcome of the review. Trends are on the Analysis page. |
 | 8.2.2 | Complaint handling: receive, record, evaluate, investigate, reporting decision, correction, justification if not investigated | Supported | `pms/services.py` (`promote`, `close`); `qms/workflow.py` (`COMPLAINT`: signed justification when not investigated, reportability decision) | A post-market complaint either becomes a QMS Complaint (and closes when it does) or is closed with QA's signed justification. |
 | 8.2.3 | Reporting to regulatory authorities | Partial | `INCIDENT` workflow; `config/settings.py` (`QMS_VIGILANCE_DEADLINES`); `Record.report_due` | Reportability, deadlines and references are modelled for the MHRA only. **Phase 8:** UK, EU and US submissions. |
 | 8.2.4 | Internal audit: programme, objectivity, records, follow-up | Supported | `AuditProgrammeItem` (device or whole QMS); `services.generate_planned_audits`; `_auditor_independent`; `_audit_findings_followed_up` | |
-| 8.2.5 | Monitoring and measurement of processes | Partial | PMS schedules; quality objectives | No process measures. **Phases 5 and 6.** |
+| 8.2.5 | Monitoring and measurement of processes | Supported | `qms/analysis.py` (trends, CAPA ageing, audit findings, objective results, process measures); `TrendThreshold` with a CAPA when results are not achieved; PMS schedules | |
 | 8.2.6 | Monitoring and measurement of product; release only when complete; identity of the person authorising release | Supported | Release authorisation: contents verified, anomalies listed, QA signature independent of the author | |
 | 8.3.1 | Control of nonconforming product | Supported | `NONCONFORMANCE` workflow; `nc_disposition` | Segregation of physical product is out of scope. |
 | 8.3.2 | Actions before delivery, concessions | Supported | `_concession_justified`; QA signature on disposition | |
 | 8.3.3 | Actions after delivery; advisory notices | Supported | `FIELD_SAFETY` workflow (approve, issue with reference, close; signed) | |
 | 8.3.4 | Rework | Supported | `nc_disposition` = rework, then the verify step | |
-| 8.4 | Analysis of data | Partial | Trend review as a scheduled PMS activity | No computed analysis and no supplier or audit data feed. **Phase 6:** dashboard with thresholds that prompt a CAPA. |
-| 8.5.1 | Improvement | Partial | CAPA and Change Request | Improvement comes through CAPA and Change Requests. Phase 6 adds data analysis to drive it. |
+| 8.4 | Analysis of data: feedback, conformity to requirements, trends of processes and product, opportunities for preventive action; suppliers; audits; service reports | Supported | `qms/analysis.py` and the Analysis page (per device and QMS-wide: post-market reports, complaints, problem reports by severity, software item and version, incidents, nonconformities, CAPA ageing, audit findings, objectives, processes); `TrendThreshold` and `services.check_thresholds` (daily; QA notified) and `raise_trend_capa`; breaches in the management review input pack | Supplier data is added with Phase 7. Breach CAPAs prompt the EU MDR Art. 88 trend-reporting decision. |
+| 8.5.1 | Improvement | Supported | CAPA and Change Request, driven by data analysis (8.4), management review and audits | |
 | 8.5.2 | Corrective action | Supported | `qms/workflow.py` (`CAPA`: root cause, approved plan, effectiveness check before close, risk file) | |
 | 8.5.3 | Preventive action | Supported | `Record.capa_type`, required before planning | The same workflow covers both. |
 
@@ -135,10 +135,8 @@ root and name the class or function rather than a line number, so they stay vali
 
 ## Summary
 
-- **Supported:** process register, infrastructure maintenance and validation of software used in the QMS, production and monitoring (4.1.2, 4.1.6, 6.3, 7.5.6, 7.6), QMS-wide changes, audits and management reviews with a compiled input pack (4.1.4, 5.4.2, 5.6, 8.2.4), design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
+- **Supported:** analysis of data with trend thresholds that prompt a CAPA (8.2.5, 8.4, 8.5.1), process register, infrastructure maintenance and validation of software used in the QMS, production and monitoring (4.1.2, 4.1.6, 6.3, 7.5.6, 7.6), QMS-wide changes, audits and management reviews with a compiled input pack (4.1.4, 5.4.2, 5.6, 8.2.4), design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
 - **Partial or not covered**, by phase of the [implementation plan](iso13485-implementation-plan.md):
-  - Phase 6: computed process measures (4.1.3).
-  - Phase 6: data analysis and process monitoring (8.2.5, 8.4, 8.5.1).
   - Phase 7: suppliers and competence (4.1.5, 6.2, 7.4.1, 7.4.2).
   - Phase 8: regulatory reporting in the UK, EU and US (7.2.3, 8.2.3).
 - **Organisational:** 5.1, 6.1, 6.4, 7.2.2, 7.5.10.
