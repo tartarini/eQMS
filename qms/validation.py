@@ -321,6 +321,13 @@ REQUIREMENTS = [
       "test_release.ReleaseBannerTests.test_oq_report_carries_the_notice_and_commit",
       "test_ops.HealthTests.test_healthz_ok_without_login_and_reveals_only_status"],
      ["IQ-01"]),
+    ("URS-170", "Validation", "The requirement list is checked on every test run: each "
+     "requirement ID is unique and follows the URS-<number> pattern, and every test a "
+     "requirement cites exists.", "M",
+     ["test_validation.RequirementListTests.test_requirement_ids_are_unique",
+      "test_validation.RequirementListTests.test_requirement_ids_follow_the_pattern",
+      "test_validation.RequirementListTests.test_every_cited_test_exists"],
+     []),
     ("URS-83", "Usability", "The main user journeys work in a real web browser (Chromium) with "
      "no script errors: signing in from the landing page, every main page, help links and "
      "field help, the device switcher, raising and signing a record, the account-request "
