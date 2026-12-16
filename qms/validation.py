@@ -328,6 +328,14 @@ REQUIREMENTS = [
       "test_validation.RequirementListTests.test_requirement_ids_follow_the_pattern",
       "test_validation.RequirementListTests.test_every_cited_test_exists"],
      []),
+    ("URS-171", "Access", "Several instances served under different URL prefixes on one "
+     "domain keep separate session and CSRF cookies (their own names and paths), so signing in "
+     "to one does not affect another; an instance at the domain root keeps the default cookies.",
+     "M",
+     ["test_url_prefix_cookies.UrlPrefixCookieTests.test_a_prefixed_instance_has_its_own_cookie_names_and_paths",
+      "test_url_prefix_cookies.UrlPrefixCookieTests.test_two_prefixes_do_not_share_cookies",
+      "test_url_prefix_cookies.UrlPrefixCookieTests.test_the_domain_root_keeps_the_default_cookies"],
+     []),
     ("URS-83", "Usability", "The main user journeys work in a real web browser (Chromium) with "
      "no script errors: signing in from the landing page, every main page, help links and "
      "field help, the device switcher, raising and signing a record, the account-request "
