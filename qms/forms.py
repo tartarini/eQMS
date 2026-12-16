@@ -8,7 +8,7 @@ from django.core.validators import MaxValueValidator
 
 from . import workflow as wf
 from .models import (AUTHORISED_REP_ROLE, MANUFACTURER_ROLE, OPERATOR_ROLE_LABELS,
-                     OPERATOR_ROLES, Attachment, AuditProgrammeItem, CompetenceRecord,
+                     OPERATOR_ROLES, Appointment, Attachment, Deployment, AuditProgrammeItem, CompetenceRecord,
                      ConformityRequirement, Device, Document, DocumentLink, DocumentVersion,
                      Hazard, Organisation, QualityObjective, Record, RecordLink, RetentionDecision,
                      RiskControl, SoupItem, Supplier, TrainingAssignment, join_operator_roles,
@@ -122,7 +122,14 @@ def record_form_class(record_type: str):
     field_names = ["device", "title", "description", "owner"] + wf.TYPE_FIELDS[record_type]
     form = forms.modelform_factory(Record, form=RecordFormBase, fields=field_names,
                                    widgets=_widgets(field_names))
-    form.base_fields["device"].queryset = Device.objects.filter(active=True)
+    device = form.base_fields["device"]
+    device.queryset = Device.objects.filter(active=True)
+    # Only some records may be about the whole QMS rather than one device.
+    device.required = record_type not in wf.QMS_SCOPE_TYPES
+    if not device.required:
+        device.empty_label = "Whole QMS (no device)"
+        device.help_text = ("The device this record is about, or Whole QMS for a record about "
+                            "the QMS itself.")
     return form
 
 
@@ -283,7 +290,9 @@ class SupplierForm(forms.ModelForm):
     class Meta:
         model = Supplier
         fields = ["name", "category", "criticality", "scope", "contact",
-                  "evaluation_interval_months", "notes"]
+                  "evaluation_interval_months", "purchasing_requirements",
+                  "acceptance_criteria", "qms_requirements", "notify_changes",
+                  "verification_method", "notes"]
         widgets = _widgets(fields)
 
 
@@ -615,8 +624,13 @@ class ObjectiveReviewForm(forms.Form):
 class AuditProgrammeItemForm(DeviceScopedForm, forms.ModelForm):
     class Meta:
         model = AuditProgrammeItem
-        fields = ["device", "area", "scope", "interval_months", "next_due", "active"]
+        fields = ["kind", "device", "process", "area", "scope", "interval_months", "next_due",
+                  "active"]
         widgets = _widgets(fields)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["device"].empty_label = "Whole QMS (no device)"
 
 
 class CompetenceRecordForm(DeviceScopedForm, forms.ModelForm):
@@ -640,6 +654,42 @@ class CompetenceAssessmentForm(forms.Form):
                                  label="Basis of the assessment")
     next_review = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}),
                                   label="Next review")
+    password = forms.CharField(**PASSWORD)
+
+
+class DeploymentForm(forms.ModelForm):
+    class Meta:
+        model = Deployment
+        fields = ["release", "site", "deployed_on", "retired_on", "notes"]
+        widgets = {"deployed_on": forms.DateInput(attrs={"type": "date"}),
+                   "retired_on": forms.DateInput(attrs={"type": "date"}),
+                   "notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, device=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if device is not None:
+            self.instance.device = device
+            self.fields["release"].queryset = Record.objects.filter(
+                device=device, record_type=wf.RELEASE, status="closed").order_by("-closed_at")
+        self.fields["release"].label_from_instance = \
+            lambda r: f"{r.software_version} ({r.ref})"
+
+
+class AppointmentForm(forms.ModelForm):
+    class Meta:
+        model = Appointment
+        fields = ["role", "user", "responsibilities", "effective_from"]
+        widgets = {"effective_from": forms.DateInput(attrs={"type": "date"}),
+                   "responsibilities": forms.Textarea(attrs={"rows": 5})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        self.fields["user"].queryset = get_user_model().objects.filter(is_active=True) \
+            .order_by("username")
+
+
+class AppointmentSignForm(forms.Form):
     password = forms.CharField(**PASSWORD)
 
 
@@ -671,3 +721,161 @@ class ConformityRequirementForm(forms.ModelForm):
         if data.get("applies") == "no" and not (data.get("justification") or "").strip():
             self.add_error("justification", "Say why it does not apply.")
         return data
+
+
+# --- QMS-wide registers (ISO 13485 4.1.2, 4.1.6, 6.3, 7.5.6, 7.6) ------------------------------
+
+class QmsProcessForm(forms.ModelForm):
+    class Meta:
+        from .models import QmsProcess
+        model = QmsProcess
+        fields = ["name", "owner", "purpose", "inputs", "outputs", "interactions", "procedures",
+                  "controls", "measures", "objectives", "risk", "active"]
+        widgets = {f: forms.Textarea(attrs={"rows": 2}) for f in
+                   ["purpose", "inputs", "outputs", "interactions", "controls", "measures"]}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        self.fields["owner"].queryset = get_user_model().objects.filter(is_active=True) \
+            .order_by("username")
+        self.fields["procedures"].queryset = Document.objects.filter(
+            device__isnull=True, obsolete=False).order_by("number")
+        self.fields["objectives"].queryset = QualityObjective.objects.exclude(
+            status="retired").order_by("ref")
+
+
+class InfrastructureItemForm(forms.ModelForm):
+    class Meta:
+        from .models import InfrastructureItem
+        model = InfrastructureItem
+        fields = ["name", "category", "supplier", "description", "quality_impact",
+                  "maintenance_activity", "interval_months", "next_due", "active"]
+        widgets = {"next_due": forms.DateInput(attrs={"type": "date"}),
+                   **{f: forms.Textarea(attrs={"rows": 2}) for f in
+                      ["description", "quality_impact", "maintenance_activity"]}}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class MaintenanceForm(forms.Form):
+    from .models import MaintenanceRecord as _M
+    performed_on = forms.DateField(label="Done on", widget=forms.DateInput(attrs={"type": "date"}))
+    outcome = forms.ChoiceField(choices=_M.OUTCOMES)
+    details = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}),
+                              label="What was done, and the evidence")
+    password = forms.CharField(**PASSWORD)
+
+
+class QmsSoftwareForm(forms.ModelForm):
+    class Meta:
+        from .models import QmsSoftware
+        model = QmsSoftware
+        fields = ["name", "version", "use", "supplier", "intended_use", "risk",
+                  "validation_approach", "revalidation_triggers"]
+        widgets = {f: forms.Textarea(attrs={"rows": 2}) for f in
+                   ["intended_use", "validation_approach", "revalidation_triggers"]}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class SoftwareValidationForm(forms.Form):
+    outcome = forms.ChoiceField(choices=[("validated", "Validated for its intended use"),
+                                         ("not_validated", "Not fit for use")])
+    summary = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}),
+                              label="Validation done, and where the evidence is")
+    password = forms.CharField(**PASSWORD)
+
+
+class TrendThresholdForm(forms.ModelForm):
+    class Meta:
+        from .models import TrendThreshold
+        model = TrendThreshold
+        fields = ["metric", "device", "window_days", "limit", "rationale", "active"]
+        widgets = {"rationale": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .access import accessible_devices
+        devices = accessible_devices(user) if user is not None else Device.objects.all()
+        self.fields["device"].queryset = devices.filter(active=True)
+        self.fields["device"].empty_label = "All devices (whole QMS)"
+
+
+# --- suppliers and competence (ISO 13485 7.4, 6.2) -----------------------------------------
+
+class SupplierAgreementForm(forms.ModelForm):
+    class Meta:
+        from .models import SupplierAgreement
+        model = SupplierAgreement
+        fields = ["kind", "reference", "signed_on", "expires_on", "notes", "active"]
+        widgets = {"signed_on": forms.DateInput(attrs={"type": "date"}),
+                   "expires_on": forms.DateInput(attrs={"type": "date"}),
+                   "notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class RoleCompetenceForm(forms.ModelForm):
+    class Meta:
+        from .models import RoleCompetence
+        model = RoleCompetence
+        fields = ["role", "education", "training", "skills", "experience", "active"]
+        widgets = {f: forms.Textarea(attrs={"rows": 2})
+                   for f in ["education", "training", "skills", "experience"]}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class TrainingRecordForm(forms.ModelForm):
+    class Meta:
+        from .models import TrainingRecord
+        model = TrainingRecord
+        fields = ["user", "title", "kind", "provider", "completed_on", "role", "evidence"]
+        widgets = {"completed_on": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        people = get_user_model().objects.filter(is_active=True).order_by("username")
+        if user is not None:
+            from .services import user_has_role
+            if not user_has_role(user, [wf.QA]):
+                people = people.filter(pk=user.pk)
+            self.fields["user"].initial = user.pk
+        self.fields["user"].queryset = people
+        self.fields["user"].label = "Person"
+
+
+class TrainingRecordEffectivenessForm(forms.Form):
+    outcome = forms.ChoiceField(choices=[("effective", "Effective"),
+                                         ("not_effective", "Not effective")])
+    method = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}),
+                             label="How effectiveness was checked")
+    password = forms.CharField(**PASSWORD)
+
+
+# --- regulatory submissions (ISO 13485 8.2.3, 7.2.3) ---------------------------------------
+
+class SubmissionForm(forms.ModelForm):
+    class Meta:
+        from .models import RegulatorySubmission
+        model = RegulatorySubmission
+        fields = ["market", "kind", "authority", "due_date", "notes"]
+        widgets = {"due_date": forms.DateInput(attrs={"type": "date"}),
+                   "notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["authority"].help_text = "Leave empty for the market's usual authority."
+
+
+class SubmitForm(forms.Form):
+    submitted_on = forms.DateField(label="Submitted on",
+                                   widget=forms.DateInput(attrs={"type": "date"}))
+    reference = forms.CharField(label="Authority reference", max_length=100)
+    password = forms.CharField(**PASSWORD)

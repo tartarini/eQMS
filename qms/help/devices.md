@@ -222,6 +222,16 @@ The route doesn't decide whether a technical file can be approved: the **Technic
 
 The stages follow the SaMD documentation guide: greenfield stage 1 is phase 0, stage 2 phase 1, stage 3 phase 2, stage 4 phase 3, stage 5 phases 4 and 5, and stage 6 phase 6; retrofit steps A to G follow the guide's retrofit steps. The panel doesn't score individual documents for the gap assessment itself.
 
+## Releases and deployments
+
+**Releases and deployments** on the device page lists the device's Software Release records and where each authorised release runs.
+
+- **Record a deployment** when a site or deploying organisation starts running an authorised release: the release, the site and the date.
+- When the site upgrades or stops, open the deployment and set **Retired on**, then record the new release as a new deployment.
+- A Field Safety Notice lists the sites still running the version(s) under its **Software version** (several separated by commas), so you can check the recipients cover them.
+
+The technical file lists every authorised release, and warns when the device's current version has no authorised release.
+
 ## Generate and approve a technical file
 
 1. Open the device from **Devices**. The **Technical file** panel shows a completeness check: **errors** must be fixed before approval; **warnings** can be accepted with a reason.

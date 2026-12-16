@@ -23,6 +23,10 @@ These are the default thresholds. Your administrator can change them to match yo
 3. When a control is proven to work, add the verification evidence and tick **Verified**.
 4. Score the residual severity and probability.
 
+## Post-market reports to review
+
+Open post-market reports that state harm, or a high or critical severity, are listed at the top of the risk register. Check each against the hazards: add or update a hazard if it reveals a new risk or a higher probability or severity. The outcome is recorded when the report is closed.
+
 ## Clinical safety review
 
 Before QA can accept a hazard's residual risk, the device's Clinical Safety Officer reviews it and signs the **Clinical safety review** (DCB0129). It can be signed once the residual risk is scored, every control is verified and, where needed, the benefit-risk rationale is written. The review covers the hazard as it stands: any later change to the hazard or its controls needs a new review. The Clinical Safety Officer who signs the review can't also accept the risk.

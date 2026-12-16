@@ -321,6 +321,13 @@ REQUIREMENTS = [
       "test_release.ReleaseBannerTests.test_oq_report_carries_the_notice_and_commit",
       "test_ops.HealthTests.test_healthz_ok_without_login_and_reveals_only_status"],
      ["IQ-01"]),
+    ("URS-170", "Validation", "The requirement list is checked on every test run: each "
+     "requirement ID is unique and follows the URS-<number> pattern, and every test a "
+     "requirement cites exists.", "M",
+     ["test_validation.RequirementListTests.test_requirement_ids_are_unique",
+      "test_validation.RequirementListTests.test_requirement_ids_follow_the_pattern",
+      "test_validation.RequirementListTests.test_every_cited_test_exists"],
+     []),
     ("URS-83", "Usability", "The main user journeys work in a real web browser (Chromium) with "
      "no script errors: signing in from the landing page, every main page, help links and "
      "field help, the device switcher, raising and signing a record, the account-request "
@@ -744,14 +751,14 @@ REQUIREMENTS = [
       "test_session.SessionPromptSettingsTests.test_signed_out_pages_have_no_prompt",
       "test_session.SessionPromptSettingsTests.test_login_explains_an_idle_sign_out"],
      []),
-    ("URS-126", "Access", "The roles the standards define are available on every device: "
+    ("URS-139", "Access", "The roles the standards define are available on every device: "
      "Regulatory affairs (decides complaint reportability, records reports to the MHRA, approves "
      "and issues field safety notices) and Top management (closes management reviews with a "
      "signature, reviews quality objectives).", "H",
      ["test_standards.RoleTests.test_new_roles_are_working_roles_with_groups",
       "test_standards.RoleTests.test_regulatory_affairs_decides_reportability_and_records_the_mhra_report",
       "test_standards.RoleTests.test_top_management_closes_management_review"], []),
-    ("URS-127", "Risk", "QA can accept a hazard's residual risk only after the device's Clinical "
+    ("URS-140", "Risk", "QA can accept a hazard's residual risk only after the device's Clinical "
      "Safety Officer has signed a clinical safety review of the hazard as it stands (DCB0129). Any "
      "change to the hazard or its controls voids the review, and the Clinical Safety Officer who "
      "signed it cannot also accept the risk.", "H",
@@ -762,23 +769,23 @@ REQUIREMENTS = [
       "test_standards.ClinicalSafetyReviewTests.test_review_can_be_switched_off",
       "test_standards.ClinicalSafetyReviewTests.test_hazard_page_offers_the_review_to_the_cso"],
      []),
-    ("URS-128", "Records", "A CAPA records whether it is corrective or preventive before actions "
+    ("URS-141", "Records", "A CAPA records whether it is corrective or preventive before actions "
      "are planned; a complaint not investigated needs a written reason signed independently by "
      "QA; an audit that found nonconformities, and a management review that decided actions, "
      "cannot close until linked to the CAPA or Change Request that carries them; design "
      "plans, verification and validation are design records, and verification and validation "
-     "need their results.", "H",
+     "need their results and the software version they were done on.", "H",
      ["test_standards.RecordWorkflowTests.test_capa_type_is_required_to_plan",
       "test_standards.RecordWorkflowTests.test_complaint_not_investigated_needs_a_signed_justification",
       "test_standards.RecordWorkflowTests.test_audit_nonconformities_must_go_to_a_capa",
       "test_standards.RecordWorkflowTests.test_review_actions_must_be_tracked",
-      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results"], []),
-    ("URS-129", "Records", "Field safety notices (advisory notices) are recorded with their "
+      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results_and_version"], []),
+    ("URS-142", "Records", "Field safety notices (advisory notices) are recorded with their "
      "reason, the action users must take and the recipients; approved by Regulatory affairs or QA "
      "independently of the author; issued with the date and MHRA reference; and closed by QA with "
      "evidence that recipients acted. Each step is signed.", "H",
      ["test_standards.RecordWorkflowTests.test_field_safety_notice_workflow"], []),
-    ("URS-130", "Registers", "Measurable quality objectives are kept with the policy commitment, "
+    ("URS-143", "Registers", "Measurable quality objectives are kept with the policy commitment, "
      "measure and target; QA or top management add them and record each review with a "
      "signature; results change only by a signed review and retired objectives are locked.", "M",
      ["test_standards.QualityObjectiveTests.test_qa_or_top_management_adds_and_reviews_with_signature",
@@ -786,14 +793,14 @@ REQUIREMENTS = [
       "test_standards.RegisterPageTests.test_pages_render_and_sign",
       "test_standards.RegisterPageTests.test_other_teams_cannot_see_a_devices_register_entries"],
      []),
-    ("URS-131", "Registers", "QA plans an internal audit programme per device: each process, its "
+    ("URS-144", "Registers", "QA plans an internal audit programme per device: each process, its "
      "scope and interval. The daily job raises an Internal Audit record before each audit is due, "
      "never a second one while one is open, and moves the next due date on.", "M",
      ["test_standards.AuditProgrammeTests.test_only_qa_plans_the_programme",
       "test_standards.AuditProgrammeTests.test_due_audits_are_raised_once_and_the_date_moves_on",
       "test_standards.AuditProgrammeTests.test_the_daily_job_raises_planned_audits",
       "test_standards.RegisterPageTests.test_engineer_cannot_add_to_qa_registers"], []),
-    ("URS-132", "Training", "Competence for each role (education, training, skills, experience) is "
+    ("URS-145", "Training", "Competence for each role (education, training, skills, experience) is "
      "recorded and assessed by QA with a signature, never by the person assessed; the "
      "effectiveness of completed training is evaluated and signed by QA, never by the trainee.",
      "M",
@@ -843,6 +850,180 @@ REQUIREMENTS = [
       "test_pms.IncidentDetailTests.test_more_than_five_screenshots_are_refused",
       "test_pms.IncidentDetailTests.test_screenshots_are_shown_to_the_reporter_and_qms_staff_only",
       "test_pms.IncidentDetailTests.test_a_sent_screenshot_cannot_be_changed"],
+     []),
+    ("URS-146", "Records", "A Change Request cannot be approved until its significance (effect on "
+     "safety, performance, intended purpose or the conformity assessment), whether the approved "
+     "body or a regulator must be notified, and the rationale for both are recorded.", "H",
+     ["test_standards.RecordWorkflowTests.test_change_needs_a_significance_decision_before_approval"],
+     []),
+    ("URS-147", "Registers", "QA or top management draft the appointment of the management "
+     "representative, PRRC or UK Responsible Person with their responsibilities and authority. "
+     "It takes effect only when a member of top management other than the appointee signs it, "
+     "ends any earlier appointment to the same role, and cannot be changed after signing.", "M",
+     ["test_standards.AppointmentTests.test_top_management_signs_and_nobody_signs_their_own",
+      "test_standards.AppointmentTests.test_engineer_cannot_draft_an_appointment",
+      "test_standards.AppointmentTests.test_a_new_appointment_ends_the_earlier_one",
+      "test_standards.AppointmentTests.test_pages_show_who_holds_each_role"],
+     []),
+    ("URS-148", "Surveillance", "QMS staff on a device's team raise a Complaint, Incident or "
+     "Problem Report record from a post-market report. The record is linked to the report and "
+     "starts with its details; each report is linked to at most one record.", "H",
+     ["test_pms_qms.PmsToQmsTests.test_a_complaint_is_promoted_to_a_linked_qms_complaint",
+      "test_pms_qms.PmsToQmsTests.test_only_the_device_team_can_promote",
+      "test_pms_qms.PmsToQmsTests.test_triage_pages_promote_and_close"],
+     []),
+    ("URS-149", "Surveillance", "A post-market report with a QMS record closes only once that "
+     "record is closed. A complaint or suspected incident without one closes only with a "
+     "justification signed by QA on the device, who is not the reporter; feedback without one "
+     "closes with a written reason. Status changes only through triage.", "H",
+     ["test_pms_qms.PmsToQmsTests.test_a_report_with_a_qms_record_closes_once_the_record_is_closed",
+      "test_pms_qms.PmsToQmsTests.test_a_complaint_without_a_qms_record_needs_a_justification_signed_by_qa",
+      "test_pms_qms.PmsToQmsTests.test_qa_cannot_sign_the_closure_of_their_own_report",
+      "test_pms_qms.PmsToQmsTests.test_feedback_closes_with_a_reason_and_no_signature",
+      "test_pms_qms.PmsToQmsTests.test_status_and_link_change_only_through_triage"],
+     []),
+    ("URS-150", "Surveillance", "Open post-market reports that state harm or a high or critical "
+     "severity are listed on the risk register, and cannot close without the outcome of the "
+     "risk register review. Closed reports come under the retention rules.", "H",
+     ["test_pms_qms.PmsToQmsTests.test_harm_or_high_severity_needs_the_risk_register_review",
+      "test_pms_qms.PmsToQmsTests.test_closed_reports_come_under_retention"],
+     []),
+    ("URS-151", "Records", "A Software Release records the version, build and artifact checksum, "
+     "the Change Requests and Problem Reports it includes (each verified first), its "
+     "verification evidence, instructions for use version and known residual anomalies naming "
+     "every open Problem Report it doesn't fix, and the UDI-DI when the device has a Basic "
+     "UDI-DI. QA other than the author authorises it with a signature.", "H",
+     ["test_software_release.SoftwareReleaseTests.test_refs_and_contents_must_be_verified_before_the_release_is",
+      "test_software_release.SoftwareReleaseTests.test_qa_authorises_independently_with_a_signature",
+      "test_software_release.SoftwareReleaseTests.test_open_problem_reports_must_be_named_as_known_anomalies",
+      "test_software_release.SoftwareReleaseTests.test_a_device_with_a_basic_udi_di_needs_the_release_udi_di"],
+     []),
+    ("URS-152", "Devices", "Deployments record which site runs which authorised release of a "
+     "device, from when and until when. A field safety notice lists the sites running the "
+     "affected version; the technical file lists authorised releases and warns when the current "
+     "version has none.", "M",
+     ["test_software_release.SoftwareReleaseTests.test_only_authorised_releases_of_the_device_are_deployed",
+      "test_software_release.SoftwareReleaseTests.test_a_field_safety_notice_lists_the_sites_running_the_affected_version",
+      "test_software_release.SoftwareReleaseTests.test_pages_and_technical_file"],
+     []),
+    ("URS-153", "Records", "A design output can be approved only when linked to the approved "
+     "design inputs it satisfies; a design verification only when linked to the approved "
+     "outputs it verifies; a design validation only when linked to the approved inputs it "
+     "validates.", "H",
+     ["test_design_trace.DesignTraceTests.test_an_output_needs_an_approved_input_it_satisfies",
+      "test_design_trace.DesignTraceTests.test_verification_needs_an_output_and_validation_an_input",
+      "test_standards.RecordWorkflowTests.test_design_verification_needs_its_results_and_version"],
+     []),
+    ("URS-154", "Devices", "Each device has a design trace matrix from inputs to outputs, "
+     "verification and validation, which flags inputs with no output, outputs with no "
+     "verification and outputs with no input. The matrix and its gaps are in the technical "
+     "file.", "M",
+     ["test_design_trace.DesignTraceTests.test_the_matrix_shows_the_chain_and_its_gaps"],
+     []),
+    ("URS-155", "Records", "Change Requests, CAPAs, internal audits and management reviews can "
+     "be about the whole QMS (no device); every QMS member can see them. Other record types "
+     "always belong to a device. A Change Request to the QMS itself needs its impact on the "
+     "QMS and on devices, instead of a software item, before approval.", "H",
+     ["test_qms_scope.QmsScopeTests.test_only_some_record_types_can_be_about_the_whole_qms",
+      "test_qms_scope.QmsScopeTests.test_a_qms_change_states_its_impact_instead_of_a_software_item",
+      "test_qms_scope.QmsScopeTests.test_a_device_change_still_needs_its_software_item",
+      "test_qms_scope.QmsScopeTests.test_every_qms_member_sees_qms_records",
+      "test_devices.DeviceScopingTests.test_records_must_have_a_device"],
+     []),
+    ("URS-156", "Registers", "The audit and review programme schedules internal audits and "
+     "management reviews at planned intervals, for a device or the whole QMS, and raises each "
+     "record once as it falls due.", "M",
+     ["test_qms_scope.QmsScopeTests.test_the_programme_schedules_qms_wide_reviews_and_audits"],
+     []),
+    ("URS-157", "Records", "A management review shows the inputs ISO 13485 5.6.2 lists, "
+     "compiled from the QMS for its scope since the last review, and freezes them on the record "
+     "when it is held.", "M",
+     ["test_qms_scope.QmsScopeTests.test_the_input_pack_is_frozen_when_the_review_is_held",
+      "test_qms_scope.QmsScopeTests.test_a_device_review_counts_only_that_device"],
+     []),
+    ("URS-158", "Registers", "QA or top management keep a register of QMS processes with "
+     "owner, inputs and outputs, sequence and interaction, procedures, controls, measures, "
+     "linked quality objectives and risk level; audit programme lines link to the process "
+     "audited; management review inputs list each process with its measures.", "M",
+     ["test_qms_registers.RegisterTests.test_process_register_is_kept_by_qa_and_linked_to_the_audit_programme"],
+     []),
+    ("URS-159", "Registers", "Infrastructure that affects quality is registered with its "
+     "maintenance activity and interval. Maintenance is recorded with a signature by the person "
+     "who did it, cannot be changed, and moves the next due date on; overdue maintenance is "
+     "flagged.", "M",
+     ["test_qms_registers.RegisterTests.test_maintenance_is_signed_and_moves_the_due_date_on",
+      "test_qms_registers.RegisterTests.test_maintenance_not_done_leaves_the_item_due",
+      "test_qms_registers.RegisterTests.test_register_pages"],
+     []),
+    ("URS-160", "Registers", "Software used in the QMS, in production and service provision, "
+     "or for monitoring and measurement is registered with its intended use, risk and "
+     "validation approach. QA records its validation with a signature for the version in use; "
+     "a later change of version flags it for revalidation.", "H",
+     ["test_qms_registers.RegisterTests.test_software_is_validated_by_qa_and_flagged_when_the_version_changes",
+      "test_qms_registers.RegisterTests.test_register_pages"],
+     []),
+    ("URS-161", "Analysis", "The analysis page shows, for one device or the whole QMS, monthly "
+     "counts of post-market reports and records, complaints and problem reports by severity, "
+     "software item and version, CAPA ageing, audit findings, quality objectives and process "
+     "measures.", "M",
+     ["test_analysis.AnalysisTests.test_counts_and_breakdowns_follow_the_scope", "test_analysis.AnalysisTests.test_capa_ageing",
+      "test_analysis.AnalysisTests.test_analysis_page"],
+     []),
+    ("URS-162", "Analysis", "QA sets trend thresholds (count, window, limit, rationale) for a "
+     "device or every device. The daily job tells QA once when a threshold breaches; QA can "
+     "then raise one CAPA for it, carrying the count and prompting the trend-reporting "
+     "decision. Breaches appear in the management review input pack.", "H",
+     ["test_analysis.AnalysisTests.test_only_qa_sets_thresholds",
+      "test_analysis.AnalysisTests.test_a_breach_is_notified_once_and_prompts_one_capa",
+      "test_analysis.AnalysisTests.test_a_qms_wide_threshold_counts_every_device_and_raises_a_qms_capa",
+      "test_analysis.AnalysisTests.test_breaches_go_into_the_review_input_pack"],
+     []),
+    ("URS-163", "Suppliers", "Each supplier holds structured purchasing information "
+     "(requirements, acceptance, supplier QMS requirements, agreement to notify changes, "
+     "verification). QA records agreements with expiry dates; expired and expiring agreements "
+     "are flagged.", "M",
+     ["test_suppliers_competence.SupplierTests.test_agreements_are_kept_by_qa_and_flag_expiry",
+      "test_suppliers_competence.SupplierTests.test_supplier_pages"],
+     []),
+    ("URS-164", "Suppliers", "Nonconformities and CAPAs can name the supplier involved. The "
+     "supplier's performance since its last evaluation is shown and added to the signed "
+     "evaluation, and the analysis page counts them by supplier.", "M",
+     ["test_suppliers_competence.SupplierTests.test_performance_counts_supplier_records_and_goes_into_the_evaluation"],
+     []),
+    ("URS-165", "Competence", "QA or top management record the competence each role requires; "
+     "competence records show the profile for their role.", "M",
+     ["test_suppliers_competence.CompetenceTests.test_role_profiles_are_kept_by_qa_or_top_management"],
+     []),
+    ("URS-166", "Competence", "People record their own external, on-the-job and other "
+     "training (QA can record anyone's); QA evaluates its effectiveness with a signature, never "
+     "their own, after which the record is locked. People see only their own training "
+     "records unless they are QA.", "M",
+     ["test_suppliers_competence.CompetenceTests.test_training_records_and_their_effectiveness",
+      "test_suppliers_competence.CompetenceTests.test_training_record_pages"],
+     []),
+    ("URS-167", "Vigilance", "Incidents and Field Safety Notices plan a report to the "
+     "authority of each market the device is on (UK, EU, US), with deadlines from the "
+     "configured rules (date aware and deadline category; working days where the rule says "
+     "so). Submissions are recorded with a signature and the authority's reference, and then "
+     "locked; a UK reference fills in the MHRA reference.", "H",
+     ["test_submissions.SubmissionTests.test_deadlines_per_market",
+      "test_submissions.SubmissionTests.test_an_incident_is_reported_in_every_market_before_it_moves_on",
+      "test_submissions.SubmissionTests.test_a_trend_report_gets_the_default_deadline",
+      "test_submissions.SubmissionTests.test_submission_pages"],
+     []),
+    ("URS-168", "Vigilance", "An Incident cannot be recorded as reported, nor a Field Safety "
+     "Notice issued, until each market has a submitted report; neither closes while a "
+     "submission is pending.", "H",
+     ["test_submissions.SubmissionTests.test_an_incident_is_reported_in_every_market_before_it_moves_on",
+      "test_submissions.SubmissionTests.test_a_field_safety_notice_notifies_each_market",
+      "test_submissions.SubmissionTests.test_pending_submissions_block_closure"],
+     []),
+    ("URS-169", "Vigilance", "PMS Reports / PSURs are raised for devices on the EU market at "
+     "the interval their class requires, need the PMS summary and benefit-risk conclusion, "
+     "are approved independently, and a class III PSUR needs its submission to the notified "
+     "body recorded.", "M",
+     ["test_submissions.PeriodicReportTests.test_psurs_are_raised_at_the_interval_of_the_class",
+      "test_submissions.PeriodicReportTests.test_a_psur_is_approved_independently_and_class_iii_needs_its_submission"],
      []),
 ]
 

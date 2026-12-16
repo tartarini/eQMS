@@ -18,7 +18,7 @@
   {% for r in records %}
   <tr>
     <td><a href="{% url 'qms:record_detail' r.ref %}">{{ r.ref }}</a></td>
-    <td class="small">{{ r.device.code }}</td>
+    <td class="small">{{ r.device_code }}</td>
     <td>{{ r.title }}{% if r.patient_safety_impact == "yes" %} <span class="badge warn">safety</span>{% endif %}</td>
     <td>{{ r.type_label }}</td>
     <td><span class="badge {% if r.is_locked %}done{% endif %}">{{ r.get_status_display }}</span></td>

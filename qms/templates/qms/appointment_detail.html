@@ -1,0 +1,35 @@
+{% extends "qms/base.html" %}
+{% block title %}{{ a.ref }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:appointment_list' %}">Appointments</a></p>
+<h1>{{ a.ref }} {{ a.get_role_display }}</h1>
+<p class="small muted"><span class="badge {% if a.status == 'active' %}done{% elif a.status == 'draft' %}warn{% endif %}">{{ a.get_status_display }}</span>
+  · Effective from {{ a.effective_from|date:"d M Y" }}{% if a.ended_on %} · Ended {{ a.ended_on|date:"d M Y" }}{% endif %}</p>
+<div class="grid split">
+  <div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Appointment</h2>{% if a.status == "draft" %}<a class="btn secondary" href="{% url 'qms:appointment_edit' a.ref %}">Edit</a>{% endif %}
+      </div>
+      <table>
+        <tr><th style="width:35%">Person appointed</th><td>{{ a.user.get_full_name|default:a.user.get_username }}</td></tr>
+        <tr><th>Responsibilities and authority</th><td style="white-space:pre-wrap">{{ a.responsibilities }}</td></tr>
+      </table>
+    </div>
+    {% include "qms/_audit.html" %}
+  </div>
+  <div>
+    {% if a.status == "draft" %}
+    <div class="panel">
+      <h2 style="margin-top:0">Sign <span class="badge warn">signature</span></h2>
+      <p class="small muted">Top management, and not the person appointed. Signing ends any earlier appointment to this role.</p>
+      <form method="post">{% csrf_token %}{{ sign_form.as_p }}<button class="btn">Sign appointment</button></form>
+    </div>
+    {% else %}
+    <div class="panel"><p class="small">To change who holds this role or what they are responsible for, make a new appointment.</p>
+      <a class="btn secondary" href="{% url 'qms:appointment_create' %}">New appointment</a></div>
+    {% endif %}
+    {% include "qms/_signatures.html" %}
+  </div>
+</div>
+{% endblock %}

@@ -35,7 +35,8 @@ def dashboard(request):
 @qms_member
 def _dashboard(request):
     device = current_device(request)
-    open_records = scope(Record.objects.exclude(status__in=wf.TERMINAL_STATES), request)
+    open_records = scope(Record.objects.exclude(status__in=wf.TERMINAL_STATES), request,
+                         allow_shared=True)
     counts = Counter(open_records.values_list("record_type", flat=True))
     by_type = [(code, label, counts.get(code, 0)) for code, label in wf.RECORD_TYPES]
     with_deadline = [r for r in open_records.filter(
@@ -74,7 +75,7 @@ def _dashboard(request):
 
 @qms_member
 def record_list(request):
-    records = scope(Record.objects.select_related("owner", "device"), request)
+    records = scope(Record.objects.select_related("owner", "device"), request, allow_shared=True)
     record_type = request.GET.get("type", "")
     status = request.GET.get("status", "open")
     q = request.GET.get("q", "").strip()
@@ -161,7 +162,45 @@ def record_detail(request, ref):
                    for s in wf.WORKFLOWS[record.record_type]["states"]],
         "doc_versions": record.document_versions.select_related("document"),
         "risk_controls": record.risk_controls.select_related("hazard"),
+        "pms_reports": list(record.pms_reports.all()),
+        "sites": _sites_for(record),
+        "review_pack": _review_pack(record),
+        **_submissions(record),
     })
+
+
+def _submissions(record):
+    """Regulatory submissions panel for Incidents, Field Safety Notices and periodic reports."""
+    from .forms import SubmitForm
+    from .services import SUBMISSION_KIND_FOR
+    if record.record_type not in SUBMISSION_KIND_FOR:
+        return {}
+    return {"submissions": record.submissions.all(), "submit_form": SubmitForm(),
+            "show_submissions": True, "markets": wf.device_markets(record.device)}
+
+
+def _review_pack(record):
+    """The management review input pack: frozen once held, a live preview before (5.6.2)."""
+    if record.record_type != wf.MANAGEMENT_REVIEW:
+        return None
+    if record.review_input_pack:
+        return {"text": record.review_input_pack, "frozen": True}
+    from .review_inputs import build_pack
+    return {"text": build_pack(record), "frozen": False}
+
+
+def _sites_for(record):
+    """Where a release runs; for a field safety notice, the sites running the affected version
+    (ISO 13485 7.5.9, 8.3.3). None when it doesn't apply."""
+    from .models import Deployment
+    if record.record_type == wf.RELEASE:
+        return list(record.deployments.order_by("site"))
+    if record.record_type == wf.FIELD_SAFETY:
+        versions = [v.strip() for v in record.software_version.split(",") if v.strip()]
+        return list(Deployment.objects.filter(
+            device=record.device, retired_on__isnull=True,
+            release__software_version__in=versions).select_related("release").order_by("site"))
+    return None
 
 
 @qms_member

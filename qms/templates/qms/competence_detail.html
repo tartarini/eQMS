@@ -19,6 +19,22 @@
         <tr><th>Assessment</th><td style="white-space:pre-wrap">{{ c.assessment|default:"Not assessed yet." }}</td></tr>
       </table>
     </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Competence required for {{ c.role }}</h2>
+      {% if profile %}
+      <table>
+        <tr><th style="width:35%">Education</th><td style="white-space:pre-wrap">{{ profile.education|default:"—" }}</td></tr>
+        <tr><th>Training</th><td style="white-space:pre-wrap">{{ profile.training|default:"—" }}</td></tr>
+        <tr><th>Skills</th><td style="white-space:pre-wrap">{{ profile.skills|default:"—" }}</td></tr>
+        <tr><th>Experience</th><td style="white-space:pre-wrap">{{ profile.experience|default:"—" }}</td></tr>
+      </table>
+      {% else %}<p class="small"><span class="badge warn">No competence profile for this role</span> <a href="{% url 'qms:role_competence_create' %}?role={{ c.role|urlencode }}">Add one</a></p>{% endif %}
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Training records</h2>
+      {% for t in training_records %}<p class="small"><a href="{% url 'qms:training_record_detail' t.ref %}">{{ t.ref }}</a> {{ t.title }}, {{ t.completed_on|date:"d M Y" }} {% if t.effectiveness %}<span class="badge {% if t.effectiveness == 'effective' %}done{% else %}bad{% endif %}">{{ t.get_effectiveness_display }}</span>{% else %}<span class="badge warn">to evaluate</span>{% endif %}</p>
+      {% empty %}<p class="muted small">None.</p>{% endfor %}
+    </div>
     {% include "qms/_audit.html" %}
   </div>
   <div>

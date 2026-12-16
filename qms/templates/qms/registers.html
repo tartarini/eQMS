@@ -2,7 +2,7 @@
 {% block title %}QMS registers – SAMD_QMS{% endblock %}
 {% block content %}
 <h1>QMS registers</h1>
-<p class="muted small" style="max-width:760px">The registers ISO 13485 asks for alongside the quality records: quality objectives (5.4.1), the internal audit programme (8.2.4), competence and training effectiveness (6.2), retention decisions (4.2.4, 4.2.5), and each device's conformity checklist for its technical file.</p>
+<p class="muted small" style="max-width:760px">The registers ISO 13485 asks for alongside the quality records: quality objectives (5.4.1), the internal audit programme (8.2.4), competence and training effectiveness (6.2), the management representative and other appointments (5.5.2), the QMS processes (4.1.2), infrastructure maintenance (6.3), validation of software used in the QMS (4.1.6, 7.5.6, 7.6), retention decisions (4.2.4, 4.2.5), and each device's conformity checklist for its technical file.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
   <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:objective_list' %}">Quality objectives</a></h2>
     <p>{{ objectives }} current{% if objectives_overdue %} · <span class="badge bad">{{ objectives_overdue }} review overdue</span>{% endif %}</p></div>
@@ -10,6 +10,14 @@
     <p>{{ programme }} planned audit(s){% if programme_overdue %} · <span class="badge bad">{{ programme_overdue }} overdue</span>{% endif %}</p></div>
   <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:competence_list' %}">Competence and training effectiveness</a></h2>
     <p>{{ competence_pending }} awaiting assessment · {{ effectiveness_pending }} training to evaluate</p></div>
+  <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:process_list' %}">QMS processes</a></h2>
+    <p>{{ processes }} process(es)</p></div>
+  <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:infrastructure_list' %}">Infrastructure</a></h2>
+    <p>{{ infrastructure }} item(s){% if infrastructure_overdue %} · <span class="badge bad">{{ infrastructure_overdue }} maintenance overdue</span>{% endif %}</p></div>
+  <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:software_list' %}">Software used in the QMS</a></h2>
+    <p>{{ software }} item(s){% if software_to_validate %} · <span class="badge warn">{{ software_to_validate }} to validate</span>{% endif %}</p></div>
+  <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:appointment_list' %}">Appointments</a></h2>
+    <p>{{ appointments_active }} in effect{% if appointments_draft %} · <span class="badge warn">{{ appointments_draft }} awaiting signature</span>{% endif %}</p></div>
   <div class="panel"><h2 style="margin-top:0"><a href="{% url 'qms:retention' %}">Retention decisions</a></h2>
     <p>{% if retention_open %}<span class="badge warn">{{ retention_open }} to decide</span>{% else %}Nothing to decide{% endif %}</p></div>
   <div class="panel"><h2 style="margin-top:0">Conformity checklists</h2>

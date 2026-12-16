@@ -45,7 +45,8 @@ def retention_until(device, from_day: date) -> date:
 
 
 def retention_items(within_days=None, today=None):
-    """Closed records and withdrawn documents with the date their retention period ends.
+    """Closed records, closed post-market reports and withdrawn documents with the date their
+    retention period ends.
 
     With ``within_days``, only items whose retention ends within that many days (or has already
     ended) are returned. Sorted by end date.
@@ -56,9 +57,17 @@ def retention_items(within_days=None, today=None):
                                         closed_at__isnull=False).select_related("device"):
         start = record.closed_at.date()
         rows.append({"kind": "Record", "ref": record.ref, "title": record.title,
-                     "device": record.device.code, "from": start,
+                     "device": record.device_code, "from": start,
                      "until": retention_until(record.device, start),
                      "lifetime_defined": lifetime_defined(record.device)})
+    from pms.models import Report  # post-market reports are QMS records too (ISO 13485 8.2.1)
+    for report in Report.objects.filter(status="closed", closed_at__isnull=False).select_related(
+            "device"):
+        start = report.closed_at.date()
+        rows.append({"kind": "Post-market report", "ref": report.number, "title": report.title,
+                     "device": report.device.code, "from": start,
+                     "until": retention_until(report.device, start),
+                     "lifetime_defined": lifetime_defined(report.device)})
     for doc in Document.objects.filter(obsolete=True, obsolete_on__isnull=False).select_related(
             "device"):
         rows.append({"kind": "Document", "ref": doc.number, "title": doc.title,

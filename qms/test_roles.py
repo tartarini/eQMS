@@ -249,7 +249,9 @@ class RoleMigrationTests(TransactionTestCase):
 
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes("qms"))
+        # Every app's latest migration: going back also unapplied apps that depend on qms
+        # (pms), and later tests need their tables.
+        executor.migrate(executor.loader.graph.leaf_nodes())
         roles = {(m.device.code, m.user.username): m.role_list()
                  for m in DeviceMembership.objects.select_related("device", "user")}
         self.assertEqual(roles[("ONE", "qa")], ["QA", "Clinical Safety Officer", "Device admin"])

@@ -2,7 +2,7 @@
 {% load qms_help %}
 {% block title %}{{ record.ref }} – {{ product_name }}{% endblock %}
 {% block content %}
-<p class="muted small"><a href="{% url 'qms:device_detail' record.device.code %}">{{ record.device.name }}</a> · {{ record.type_label }}</p>
+<p class="muted small">{% if record.device %}<a href="{% url 'qms:device_detail' record.device.code %}">{{ record.device.name }}</a>{% else %}Whole QMS{% endif %} · {{ record.type_label }}</p>
 <h1>{{ record.ref }} · {{ record.title }}</h1>
 <div class="stepper">
   {% for s, label in states %}<span class="{% if s == record.status %}current{% endif %}">{{ label }}</span>{% endfor %}
@@ -43,7 +43,10 @@
         {% for c in risk_controls %}
         <tr><td>Implements risk control on <a href="{% url 'qms:hazard_detail' c.hazard.ref %}">{{ c.hazard.ref }}</a>: {{ c.description|truncatechars:80 }}</td><td></td></tr>
         {% endfor %}
-        {% if not outgoing and not incoming and not doc_versions and not risk_controls %}<tr><td class="muted">No links yet.</td></tr>{% endif %}
+        {% for r in pms_reports %}
+        <tr><td>Raised from post-market report <a href="{% url 'pms:report_detail' r.number %}">{{ r.number }}</a> {{ r.title }} <span class="badge">{{ r.get_kind_display }}</span>{% if r.needs_hazard_review %} <span class="badge warn">harm or high severity</span>{% endif %}</td><td></td></tr>
+        {% endfor %}
+        {% if not outgoing and not incoming and not doc_versions and not risk_controls and not pms_reports %}<tr><td class="muted">No links yet.</td></tr>{% endif %}
       </table>
       {% if not record.is_locked %}
       <form method="post" action="{% url 'qms:record_link' record.ref %}" class="filters" style="margin-top:12px">
@@ -54,6 +57,50 @@
       </form>
       {% endif %}
     </div>
+
+    {% if show_submissions %}
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <h2 style="margin:0">Regulatory submissions</h2>
+        {% if not record.is_locked %}<div style="display:flex;gap:6px">
+          <form method="post" action="{% url 'qms:submission_plan' record.ref %}">{% csrf_token %}<button class="btn secondary">Plan for {% if markets %}{{ markets|join:", " }}{% else %}each market{% endif %}</button></form>
+          <a class="btn secondary" href="{% url 'qms:submission_create' record.ref %}">Add submission</a>
+        </div>{% endif %}
+      </div>
+      <p class="small muted">Reports to the authorities in each market the device is on (ISO 13485 8.2.3, 7.2.3), with deadlines from the date aware: MHRA (UK), competent authority (EU MDR Art. 87, 88), FDA (21 CFR 803, 806).</p>
+      <table>
+        <tr><th>Submission</th><th>Due</th><th>Submitted</th></tr>
+        {% for s in submissions %}
+        <tr><td>{{ s.ref }} <strong>{{ s.market }}</strong> {{ s.get_kind_display }}<div class="small muted">{{ s.authority }}{% if s.rule %} · {{ s.rule }}{% endif %}</div></td>
+          <td>{% if s.overdue %}<span class="badge bad">{{ s.due_date|date:"d M Y" }}</span>{% else %}{{ s.due_date|date:"d M Y"|default:"—" }}{% endif %}</td>
+          <td>{% if s.submitted %}{{ s.submitted_on|date:"d M Y" }}<div class="small">{{ s.reference }}</div>{% else %}
+            <details class="action"><summary>Record submission</summary>
+              <form method="post" action="{% url 'qms:submission_submit' s.ref %}">{% csrf_token %}{{ submit_form.as_p }}<button class="btn">Sign</button></form>
+            </details>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3" class="muted">None planned.</td></tr>{% endfor %}
+      </table>
+    </div>
+    {% endif %}
+
+    {% if review_pack %}
+    <div class="panel">
+      <h2 style="margin-top:0">Review input pack {% if review_pack.frozen %}<span class="badge done">frozen</span>{% else %}<span class="badge warn">preview</span>{% endif %}</h2>
+      <p class="small muted">{% if review_pack.frozen %}Compiled from the QMS when the review was recorded as held, and kept unchanged.{% else %}What the QMS holds now. It is compiled and frozen on this record when QA records the review as held.{% endif %} ISO 13485 5.6.2.</p>
+      <pre style="white-space:pre-wrap;font-size:13px">{{ review_pack.text }}</pre>
+    </div>
+    {% endif %}
+
+    {% if sites is not None %}
+    <div class="panel">
+      <h2 style="margin-top:0">{% if record.record_type == "release" %}Where this release runs{% else %}Sites running the affected version{% endif %}</h2>
+      {% if record.record_type == "field_safety" %}<p class="small muted">Active deployments of the version(s) under Software version (separate several with commas). Check the recipients cover them.</p>{% endif %}
+      <table>
+        {% for d in sites %}<tr><td>{{ d.site }}</td><td>{{ d.release.software_version }}</td><td>{{ d.deployed_on|date:"d M Y" }}{% if d.retired_on %} to {{ d.retired_on|date:"d M Y" }}{% endif %}</td></tr>
+        {% empty %}<tr><td class="muted">None recorded.</td></tr>{% endfor %}
+      </table>
+      <p class="small"><a href="{% url 'qms:deployments' record.device.code %}">Releases and deployments</a></p>
+    </div>
+    {% endif %}
 
     <div class="panel">
       <h2 style="margin-top:0">Attachments</h2>

@@ -236,7 +236,11 @@ AUDITED_FIELDS = [
     "audit_scope", "auditee_id", "planned_date", "attendees", "review_inputs", "resource_needs",
     "nc_disposition", "concession_justification", "design_element", "acceptance_criteria",
     "capa_type", "no_investigation_reason", "audit_findings", "actions_raised", "fsca_action",
-    "fsca_recipients", "issued_on", "audit_programme_id",
+    "fsca_recipients", "issued_on", "audit_programme_id", "change_significance",
+    "notify_regulator", "significance_rationale", "qms_impact", "device_impact",
+    "review_input_pack", "build_reference", "artifact_checksum", "udi_di",
+    "ifu_version", "known_anomalies", "supplier_id", "report_kind", "population_estimate",
+    "benefit_risk_conclusion",
 ]
 
 
@@ -251,8 +255,13 @@ class Record(models.Model):
 
     ref = models.CharField(max_length=20, unique=True, editable=False)
     record_type = models.CharField(max_length=30, choices=wf.RECORD_TYPES)
-    device = models.ForeignKey("Device", on_delete=models.PROTECT, related_name="records",
-                               help_text="The medical device this record is about.")
+    device = models.ForeignKey("Device", null=True, blank=True, on_delete=models.PROTECT,
+                               related_name="records",
+                               help_text="The medical device this record is about. Left empty "
+                                         "for a record about the whole QMS.")
+    SCOPES = [("device", "Device"), ("qms", "Whole QMS")]
+    scope = models.CharField(max_length=10, choices=SCOPES, default="device", editable=False,
+                             help_text="Set from the device: no device means the whole QMS.")
     status = models.CharField(max_length=30, choices=wf.state_choices(), editable=False)
     title = models.CharField(max_length=200)
     description = models.TextField(
@@ -345,6 +354,67 @@ class Record(models.Model):
         help_text="The measurable criteria the design must meet, or the requirements it must "
                   "satisfy.")
 
+    # A change to the QMS itself (4.1.4, 5.4.2)
+    qms_impact = models.TextField(
+        "Impact on the QMS", blank=True,
+        help_text="For a change to the QMS itself: the processes, procedures and records it "
+                  "affects, and how the QMS stays effective during the change.")
+    device_impact = models.TextField(
+        "Impact on devices", blank=True,
+        help_text="For a change to the QMS itself: its effect on the devices and their "
+                  "technical files, or why there is none.")
+
+    # Management review input pack (5.6.2), frozen when the review is held
+    review_input_pack = models.TextField("Review input pack", blank=True, editable=False)
+
+    # Significance of a change (7.3.9), decided before the change is approved
+    change_significance = models.CharField(
+        "Change significance", max_length=20, blank=True, choices=wf.CHANGE_SIGNIFICANCE,
+        help_text="Effect on safety, performance, intended purpose or the conformity assessment.")
+    notify_regulator = models.CharField(
+        "Notify approved body or regulator", max_length=10, blank=True,
+        choices=[("yes", "Yes"), ("no", "No")],
+        help_text="Must the approved body or a regulator be told before the change is released?")
+    significance_rationale = models.TextField(
+        "Significance rationale", blank=True,
+        help_text="Why the change is or isn't significant, and why notification is or isn't "
+                  "needed.")
+
+    # Software release (7.3.8, 7.5.1, 7.5.8, 8.2.6; IEC 62304 5.8)
+    build_reference = models.CharField(
+        "Build", max_length=100, blank=True,
+        help_text="The build that is released: CI run, commit, image tag.")
+    artifact_checksum = models.CharField(
+        "Artifact checksum", max_length=200, blank=True,
+        help_text="SHA-256 (or image digest) of the released artifact, so it can be identified.")
+    udi_di = models.CharField(
+        "UDI-DI", max_length=60, blank=True,
+        help_text="The UDI device identifier of this software version.")
+    ifu_version = models.CharField(
+        "Instructions for use version", max_length=50, blank=True,
+        help_text="The labelling and instructions for use that go with this release.")
+    known_anomalies = models.TextField(
+        "Known residual anomalies", blank=True,
+        help_text="Each open Problem Report not fixed in this release, and why it is acceptable "
+                  "(IEC 62304 5.8.3). Write 'None' if there are none.")
+    # Periodic post-market report (EU MDR Art. 85, 86)
+    report_kind = models.CharField(
+        "Report", max_length=10, blank=True,
+        choices=[("pmsr", "PMS report (class I, EU MDR Art. 85)"),
+                 ("psur", "Periodic safety update report (class IIa and above, Art. 86)")])
+    population_estimate = models.TextField(
+        "Sales volume and population", blank=True,
+        help_text="The volume of use and an estimate of the size and characteristics of the "
+                  "population using the device (Art. 86(1)).")
+    benefit_risk_conclusion = models.TextField(
+        "Conclusion of the benefit-risk determination", blank=True,
+        help_text="Whether the benefit-risk balance is still acceptable, and any preventive or "
+                  "corrective action taken, from the analysis of PMS data in the period.")
+    supplier = models.ForeignKey(
+        "Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="records",
+        help_text="The supplier involved, if the cause lies with a supplier's product or "
+                  "service. Counts towards the supplier's performance.")
+
     # CAPA type (8.5.2 corrective, 8.5.3 preventive)
     capa_type = models.CharField(
         "CAPA type", max_length=12, blank=True, choices=wf.CAPA_TYPES,
@@ -394,6 +464,15 @@ class Record(models.Model):
     # --- derived values ---------------------------------------------------
 
     @property
+    def device_code(self):
+        """The device's code, or QMS for a record about the whole QMS."""
+        return self.device.code if self.device_id else "QMS"
+
+    @property
+    def device_label(self):
+        return self.device.name if self.device_id else "Whole QMS"
+
+    @property
     def type_label(self):
         return dict(wf.RECORD_TYPES)[self.record_type]
 
@@ -413,6 +492,13 @@ class Record(models.Model):
     def next_deadline(self):
         if self.is_locked:
             return None
+        if self.pk and self.record_type in (wf.INCIDENT, wf.FIELD_SAFETY, wf.PERIODIC_REPORT):
+            pending = self.submissions.filter(submitted_on__isnull=True,
+                                              due_date__isnull=False).order_by("due_date")
+            if pending.exists():
+                return pending.first().due_date
+        if self.record_type == wf.PERIODIC_REPORT:
+            return self.due_date
         if self.record_type == wf.INCIDENT and self.status == "assessing":
             return self.report_due
         if self.record_type == wf.CAPA and self.status == "effectiveness_check":
@@ -445,6 +531,9 @@ class Record(models.Model):
 
     def save(self, *args, _via_workflow=False, **kwargs):
         from .. import notifications
+        if self.device_id is None and self.record_type not in wf.QMS_SCOPE_TYPES:
+            raise ValidationError({"device": f"A {self.type_label} must belong to a device."})
+        self.scope = "qms" if self.device_id is None else "device"
         creating = self.pk is None
         if creating:
             self.status = wf.initial_state(self.record_type)
@@ -490,6 +579,9 @@ class RecordLink(models.Model):
         ("escalated_to", "escalated to"),
         ("triggered", "triggered"),
         ("verified_by", "is verified by"),
+        ("includes", "includes"),            # a Software Release includes a CR or PR
+        ("satisfies", "satisfies"),          # a design output satisfies a design input
+        ("verifies", "verifies"),            # V&V verifies an output, or validates an input
     ]
     source = models.ForeignKey(Record, on_delete=models.PROTECT, related_name="outgoing_links")
     target = models.ForeignKey(Record, on_delete=models.PROTECT, related_name="incoming_links")

@@ -24,8 +24,13 @@ def hazard_list(request):
     hazards = scope(Hazard.objects.select_related("device").prefetch_related("controls"), request)
     if status == "active":
         hazards = hazards.exclude(status="retired")
+    from pms.models import Report
+    flagged = [r for r in scope(Report.objects.exclude(status="closed")
+                                .select_related("device", "qms_record"), request)
+               if r.needs_hazard_review]
     return render(request, "qms/hazard_list.html", {
         "hazards": hazards, "status": status, "levels": LEVEL_LABELS,
+        "pms_flagged": flagged,
         "matrix_initial": services.risk_matrix("initial", hazards=hazards),
         "matrix_residual": services.risk_matrix("residual", hazards=hazards),
     })
@@ -178,6 +183,7 @@ def supplier_detail(request, pk):
     s = get_object_or_404(Supplier, pk=pk)
     return render(request, "qms/supplier_detail.html", {
         "s": s, "soup": s.soup_items.all(), "eval_form": SupplierEvaluationForm(),
+        "performance": services.supplier_performance(s),
         "signatures": Signature.for_object(s),
         "events": AuditEvent.for_object(s).order_by("-id"),
     })

@@ -11,7 +11,7 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils import timezone
 
-from qms.models import AuditedModel, Device
+from qms.models import AuditedModel, Device, Record
 from qms.models.core import ImmutableError, sha256_of
 
 
@@ -92,7 +92,18 @@ class Report(AuditedModel):
                "harm", "contact_ok", "occurred_time", "operating_system", "browser",
                "device_features", "network", "problem_type", "severity", "role_in_device",
                "contact_tech_support", "contact_device_contact", "authorised_staff_names",
-               "status"]
+               "status", "qms_record_id", "closure_note", "hazard_review", "closed_at"]
+
+    # What happened to a report once it was closed (ISO 13485 8.2.1, 8.2.2).
+    HAZARD_REVIEWS = [
+        ("hazard_updated", "Risk register updated: a hazard was added or changed"),
+        ("covered", "Already covered by an existing hazard and its controls"),
+        ("not_related", "Not related to any hazard"),
+    ]
+    # Harm or severity that make a report an input to risk management (ISO 13485 8.2.1,
+    # ISO 14971 10): it cannot close without saying what it meant for the risk register.
+    HAZARD_REVIEW_HARM = ("minor", "serious", "death")
+    HAZARD_REVIEW_SEVERITY = ("high", "critical")
 
     number = models.CharField(max_length=20, unique=True, editable=False)
     kind = models.CharField(max_length=20, choices=KINDS)
@@ -176,11 +187,42 @@ class Report(AuditedModel):
     status = models.CharField(max_length=20, choices=STATUSES, default="new", editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Link to the QMS and how the report was closed. Set only through pms.services.
+    qms_record = models.ForeignKey(
+        Record, null=True, blank=True, on_delete=models.PROTECT, related_name="pms_reports",
+        editable=False, verbose_name="QMS record",
+        help_text="The Complaint, Incident or Problem Report raised from this report.")
+    closure_note = models.TextField("Reason for closing", blank=True, editable=False)
+    hazard_review = models.CharField("Risk register review", max_length=20, blank=True,
+                                     choices=HAZARD_REVIEWS, editable=False)
+    closed_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
         return f"{self.number} {self.title}"
+
+    @property
+    def needs_hazard_review(self):
+        """The report states harm or a high severity, so it is an input to risk management."""
+        return (self.harm in self.HAZARD_REVIEW_HARM
+                or self.severity in self.HAZARD_REVIEW_SEVERITY)
+
+    @property
+    def needs_signed_closure(self):
+        """A complaint or suspected incident closed without a QMS record needs QA's signed
+        justification (ISO 13485 8.2.2: a decision not to investigate is justified)."""
+        return self.kind in ("complaint", "vigilance") and self.qms_record_id is None
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        for f in ("status", "qms_record_id", "closure_note", "hazard_review", "closed_at"):
+            if getattr(old, f) != getattr(self, f):
+                raise ImmutableError("A report's status and QMS link change only through triage.")
+        if old.status == "closed":
+            raise ImmutableError(f"{self.number} is closed.")
 
     @property
     def audit_ref(self):

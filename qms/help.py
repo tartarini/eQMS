@@ -30,8 +30,12 @@ TOPICS = [
     ("risk", "Risk management", "Hazards, risk controls, scoring and risk acceptance."),
     ("suppliers", "Suppliers and SOUP", "Supplier evaluation and the SOUP list."),
     ("registers", "QMS registers",
-     "Quality objectives, the audit programme, competence, training effectiveness, retention "
-     "decisions and conformity checklists."),
+     "Quality objectives, the audit programme, QMS processes, infrastructure, software used "
+     "in the QMS, competence, training effectiveness, retention decisions and conformity "
+     "checklists."),
+    ("analysis", "Analysis of data",
+     "Trends across post-market surveillance, records, CAPAs, audits and objectives, and "
+     "thresholds that prompt a CAPA."),
     ("audit", "Audit trail", "What is recorded, the integrity check and exporting."),
     ("troubleshooting", "Rules and troubleshooting", "Rules everyone follows, and fixes."),
 ]
@@ -95,8 +99,40 @@ PAGE_HELP = {
     "competence_detail": ("registers", "competence"),
     "competence_edit": ("registers", "competence"),
     "training_evaluate": ("registers", "training-effectiveness"),
+    "agreement_create": ("suppliers", "supplier-agreements"),
+    "agreement_edit": ("suppliers", "supplier-agreements"),
+    "role_competence_create": ("registers", "competence"),
+    "role_competence_edit": ("registers", "competence"),
+    "training_record_create": ("registers", "training-records"),
+    "training_record_detail": ("registers", "training-records"),
+    "submission_plan": ("records", "regulatory-submissions"),
+    "submission_create": ("records", "regulatory-submissions"),
+    "submission_submit": ("records", "regulatory-submissions"),
+    "analysis": ("analysis", ""),
+    "threshold_create": ("analysis", "trend-thresholds"),
+    "threshold_edit": ("analysis", "trend-thresholds"),
+    "threshold_capa": ("analysis", "trend-thresholds"),
+    "process_list": ("registers", "qms-processes"),
+    "process_create": ("registers", "qms-processes"),
+    "process_detail": ("registers", "qms-processes"),
+    "process_edit": ("registers", "qms-processes"),
+    "infrastructure_list": ("registers", "infrastructure"),
+    "infrastructure_create": ("registers", "infrastructure"),
+    "infrastructure_detail": ("registers", "infrastructure"),
+    "infrastructure_edit": ("registers", "infrastructure"),
+    "software_list": ("registers", "software-used-in-the-qms"),
+    "software_create": ("registers", "software-used-in-the-qms"),
+    "software_detail": ("registers", "software-used-in-the-qms"),
+    "software_edit": ("registers", "software-used-in-the-qms"),
+    "appointment_list": ("registers", "appointments"),
+    "appointment_create": ("registers", "appointments"),
+    "appointment_detail": ("registers", "appointments"),
+    "appointment_edit": ("registers", "appointments"),
     "retention": ("registers", "retention-decisions"),
     "conformity_checklist": ("registers", "conformity-checklists"),
+    "deployments": ("devices", "releases-and-deployments"),
+    "trace_matrix": ("records", "trace-the-design"),
+    "deployment_edit": ("devices", "releases-and-deployments"),
     "conformity_edit": ("registers", "conformity-checklists"),
     # risk
     "hazard_list": ("risk", ""),
@@ -165,7 +201,9 @@ FIELD_HELP = {
     "record": ("records", "Quality record fields", {
         "device": ("Device", "The medical device this record is about. You can only choose "
                    "devices whose team you are on. It decides who can see the record, who is "
-                   "emailed, and which hazards and software items can be linked."),
+                   "emailed, and which hazards and software items can be linked. Change "
+                   "Requests, CAPAs, internal audits and management reviews can instead be "
+                   "about the Whole QMS: every QMS member can see those."),
         "title": ("Title", "A short summary someone can understand in a list, for example "
                   "\"Upload fails for photos over 10 MB\"."),
         "description": ("Description", "What happened or what is proposed, in enough detail for "
@@ -189,6 +227,17 @@ FIELD_HELP = {
                           "one of the device's software items (listed on the device page); the "
                           "box suggests them as you type. If the device has no list yet, enter "
                           "the item's name."),
+        "report_kind": ("Report", "A PMS report (class I, EU MDR Art. 85) or a periodic safety "
+                        "update report (class IIa and above, Art. 86)."),
+        "population_estimate": ("Sales volume and population", "The volume of use and an "
+                                "estimate of the size and characteristics of the population "
+                                "using the device (Art. 86(1))."),
+        "benefit_risk_conclusion": ("Conclusion of the benefit-risk determination", "Whether "
+                                    "the benefit-risk balance is still acceptable, from the PMS "
+                                    "data of the period, and any action taken."),
+        "supplier": ("Supplier", "The supplier involved, if the cause lies with a supplier's "
+                     "product or service. It counts in the supplier's performance at "
+                     "re-evaluation and on the analysis page."),
         "soup_involved": ("SOUP involved", "The third-party library, model or service involved, "
                           "with its version, if any (for example \"OpenCV 4.10.0\"). It should be "
                           "on the SOUP list."),
@@ -267,6 +316,37 @@ FIELD_HELP = {
                                 "verification and validation activities and who is responsible. "
                                 "For verification and validation: the pass criteria, set before "
                                 "testing."),
+        "build_reference": ("Build", "The build that is released, so it can be found again: the CI "
+                     "run, the commit and the image tag."),
+        "artifact_checksum": ("Artifact checksum", "The SHA-256 of the released file, or the "
+                              "container image digest. It identifies exactly what was released."),
+        "udi_di": ("UDI-DI", "The UDI device identifier of this software version. Required "
+                   "when the device has a Basic UDI-DI: a new UDI-DI is needed when a change "
+                   "affects the device's identification."),
+        "ifu_version": ("Instructions for use version", "The labelling and instructions for "
+                        "use released with this version."),
+        "known_anomalies": ("Known residual anomalies", "Every open Problem Report on the "
+                            "device that this release doesn't fix, each with why it is "
+                            "acceptable to release with it (IEC 62304 5.8.3). Write 'None' if "
+                            "there are none."),
+        "qms_impact": ("Impact on the QMS", "Only for a change to the QMS itself (Device: Whole "
+                       "QMS): the processes, procedures, records and roles it affects, and how "
+                       "the QMS stays effective while it is made (ISO 13485 4.1.4, 5.4.2). "
+                       "Required before approval."),
+        "device_impact": ("Impact on devices", "Only for a change to the QMS itself: the "
+                          "effect on each device and its technical file, or why there is "
+                          "none. Required before approval."),
+        "change_significance": ("Change significance", "Whether the change affects the "
+                                "device's safety, performance, intended purpose or the basis of "
+                                "its conformity assessment (ISO 13485 7.3.9). Decided before the "
+                                "change is approved."),
+        "notify_regulator": ("Notify approved body or regulator", "Whether the approved body "
+                             "or a regulator must be told before the change is released, for "
+                             "example a substantial change under EU MDR or a change needing a "
+                             "new FDA submission. Decided before the change is approved."),
+        "significance_rationale": ("Significance rationale", "Why the change is or isn't "
+                                   "significant, and why notification is or isn't needed. QA "
+                                   "reviews it when approving the change."),
         "capa_type": ("CAPA type", "Corrective when a nonconformity has happened (ISO 13485 "
                       "8.5.2); preventive when it could happen and you act before it does "
                       "(8.5.3). Required before the actions are planned."),
@@ -310,7 +390,9 @@ FIELD_HELP = {
     "link": ("records", "Link fields", {
         "link_type": ("Link type", "How this record relates to the other one, read as \"this "
                       "record … the other record\". For example a Problem Report \"is fixed by\" "
-                      "a Change Request; a Complaint is \"escalated to\" an Incident."),
+                      "a Change Request; a Complaint is \"escalated to\" an Incident; a design "
+                      "output \"satisfies\" a design input; a verification \"verifies\" a "
+                      "design output; a Software Release \"includes\" a Change Request."),
         "target_ref": ("Record reference", "The other record's reference, for example "
                        "CR-0003. It must belong to a device whose team you are on."),
     }),
@@ -424,6 +506,33 @@ FIELD_HELP = {
                                        "the dashboard."),
         "notes": ("Notes", "Anything else worth knowing, such as contract or certificate "
                   "dates."),
+        "purchasing_requirements": ("Product or service requirements", "What is bought: "
+                                    "specifications, service levels, versions, configuration "
+                                    "(ISO 13485 7.4.2 a)."),
+        "acceptance_criteria": ("Acceptance requirements", "Requirements for accepting the "
+                                "product or service, and its procedures, processes and "
+                                "equipment where relevant (7.4.2 b)."),
+        "qms_requirements": ("Supplier QMS and personnel requirements", "Certifications and "
+                             "qualifications the supplier must hold, e.g. ISO 27001, Cyber "
+                             "Essentials Plus, DSP Toolkit, ISO 13485 (7.4.2 c)."),
+        "notify_changes": ("Must notify changes", "Tick when the supplier has agreed to tell "
+                           "you about changes to the product or service before they are made "
+                           "(7.4.2 d)."),
+        "verification_method": ("Verification of purchased product", "How what is received "
+                                "is checked, proportionate to risk: release notes reviewed, "
+                                "SLA reports, penetration test results (7.4.3)."),
+    }),
+    "supplieragreement": ("suppliers", "Supplier agreement fields", {
+        "kind": ("Kind", "A quality agreement, data processing agreement, contract or service "
+                 "level agreement, or another agreement."),
+        "reference": ("Reference", "The agreement's title, number or a link to the signed "
+                      "copy."),
+        "signed_on": ("Signed on", "The date both parties signed."),
+        "expires_on": ("Expires on", "When it expires. Agreements expiring within 60 days are "
+                       "flagged; expired ones are shown in red and in the performance "
+                       "summary. Leave empty if it does not expire."),
+        "notes": ("Notes", "Anything else worth knowing, such as renewal terms."),
+        "active": ("Active", "Untick when the agreement is replaced or ended."),
     }),
     "suppliereval": ("suppliers", "Supplier evaluation fields", {
         "outcome": ("Outcome", "Approved, Conditionally approved (state the conditions in the "
@@ -653,7 +762,10 @@ FIELD_HELP = {
                      "the review. QA or top management sign."),
     }),
     "auditprogrammeitem": ("registers", "Audit programme fields", {
-        "device": ("Device", "The device whose QMS processes are audited."),
+        "kind": ("Kind", "An internal audit of a process (ISO 13485 8.2.4) or a management "
+                 "review (5.6.1). The matching record is raised as each falls due."),
+        "device": ("Device", "The device whose QMS processes are audited or reviewed, or Whole "
+                   "QMS."),
         "area": ("Process or area", "The process audited, for example \"Design and "
                  "development\" or \"Complaint handling\"."),
         "scope": ("Scope", "The clauses, procedures and records in scope, for example \"ISO "
@@ -665,6 +777,38 @@ FIELD_HELP = {
                      "interval."),
         "active": ("Active", "Untick to stop planning audits of this process. It stays in the "
                    "programme's history."),
+        "process": ("Process", "The QMS process audited, from the process register. Leave "
+                    "empty for a management review."),
+    }),
+    "rolecompetence": ("registers", "Role competence profile fields", {
+        "role": ("Role", "The QMS role the profile is for."),
+        "education": ("Education", "The education the role needs, e.g. a degree in a relevant "
+                      "field or registration as a clinician."),
+        "training": ("Training", "The training the role needs, e.g. internal auditor, DCB0129 "
+                     "clinical risk management, IEC 62304."),
+        "skills": ("Skills", "The skills the role needs."),
+        "experience": ("Experience", "The experience the role needs."),
+        "active": ("Active", "Untick when the role is no longer used."),
+    }),
+    "trainingrecord": ("registers", "Training record fields", {
+        "user": ("Person", "The person trained. You can record your own training; QA can "
+                 "record anyone's."),
+        "title": ("Title", "The course, session or task learned."),
+        "kind": ("Kind", "External course, on-the-job training, internal session, conference "
+                 "or self-study."),
+        "provider": ("Provider or supervisor", "Who gave the training, or who supervised the "
+                     "on-the-job training."),
+        "completed_on": ("Completed on", "The date the training was completed."),
+        "role": ("For role", "The QMS role the training is for, if any."),
+        "evidence": ("Evidence", "Where the evidence is: a certificate, a supervisor's sign-off, "
+                     "a link."),
+    }),
+    "trainingrecordeffect": ("registers", "Training effectiveness fields", {
+        "outcome": ("Outcome", "Effective or not effective."),
+        "method": ("How effectiveness was checked", "e.g. an observed task, a quiz, a review of "
+                   "records the person produced since."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. QA "
+                     "signs, and not the person trained."),
     }),
     "competencerecord": ("registers", "Competence record fields", {
         "user": ("Person", "The person whose competence is recorded."),
@@ -719,6 +863,132 @@ FIELD_HELP = {
         "evidence": ("Evidence", "The controlled evidence: document numbers and sections, test "
                      "reports, records."),
     }),
+    "appointment": ("registers", "Appointment fields", {
+        "role": ("Role", "The organisation-wide role: management representative (ISO 13485 "
+                 "5.5.2), PRRC (EU MDR Art. 15) or UK Responsible Person."),
+        "user": ("Person appointed", "The person who takes on the role."),
+        "responsibilities": ("Responsibilities and authority", "What the person is responsible "
+                             "for and the authority they have, as the standard or regulation "
+                             "requires."),
+        "effective_from": ("Effective from", "The date the appointment takes effect, once "
+                           "signed by top management."),
+    }),
+    "appointmentsign": ("registers", "Appointment signature", {
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN to sign "
+                     "the appointment. Top management, and not the person appointed."),
+    }),
+    "deployment": ("devices", "Deployment fields", {
+        "release": ("Release", "An authorised Software Release of this device."),
+        "site": ("Site or deploying organisation", "Where the release runs, for example a "
+                 "hospital trust, a clinic or a hosted environment."),
+        "deployed_on": ("Deployed on", "The date the site started running this release."),
+        "retired_on": ("Retired on", "The date the site stopped running this release, for "
+                       "example after an upgrade. Leave empty while it runs."),
+        "notes": ("Notes", "Anything else worth knowing, such as the configuration in use."),
+    }),
+    "qmsprocess": ("registers", "QMS process fields", {
+        "name": ("Name", "The process, for example \"Complaint handling\" or \"Design and "
+                 "development\"."),
+        "owner": ("Owner", "The person accountable for the process and its performance."),
+        "purpose": ("Purpose", "What the process is for, in a sentence or two."),
+        "inputs": ("Inputs", "What the process starts from: information, records, requests."),
+        "outputs": ("Outputs", "What the process produces: records, decisions, products."),
+        "interactions": ("Sequence and interaction", "The processes before and after this one "
+                         "and what passes between them (ISO 13485 4.1.2 c)."),
+        "procedures": ("Procedures", "The QMS-wide controlled documents that describe the "
+                       "process."),
+        "controls": ("Criteria and controls", "How the process is controlled: approvals, "
+                     "checks, signatures, the records it keeps (4.1.3)."),
+        "measures": ("Monitoring and measures", "How the process's performance is monitored, "
+                     "for example the share of complaints closed within 30 days."),
+        "objectives": ("Quality objectives", "The quality objectives that measure this "
+                       "process."),
+        "risk": ("Risk", "How much harm a failure of the process could do to device safety "
+                 "and performance. Higher risk means tighter control and more frequent audit "
+                 "(risk-based approach, 4.1.2 b)."),
+        "active": ("Active", "Untick when the process is no longer part of the QMS. It stays "
+                   "in the register's history."),
+    }),
+    "infrastructureitem": ("registers", "Infrastructure fields", {
+        "name": ("Name", "The infrastructure item, for example \"Production VM\" or \"Backup "
+                 "storage\"."),
+        "category": ("Category", "The kind of infrastructure."),
+        "supplier": ("Supplier", "The supplier who provides it, if any, from the supplier "
+                     "register."),
+        "description": ("Description", "What it is, where it runs and what depends on it."),
+        "quality_impact": ("Effect on quality", "How a failure, or missed maintenance, could "
+                           "affect the devices or the QMS records (ISO 13485 6.3)."),
+        "maintenance_activity": ("Maintenance activity", "What is done each time, for example "
+                                 "apply security updates, test a restore, renew certificates."),
+        "interval_months": ("Interval (months)", "How often the maintenance is done."),
+        "next_due": ("Next maintenance due", "When the next maintenance is due. It moves on "
+                     "by the interval each time maintenance is recorded."),
+        "active": ("Active", "Untick when the item is no longer used."),
+    }),
+    "maintenance": ("registers", "Maintenance record fields", {
+        "performed_on": ("Done on", "The date the maintenance was done."),
+        "outcome": ("Outcome", "Whether it was done without issues, done with issues that "
+                    "were followed up, or could not be done (the item stays due)."),
+        "details": ("What was done, and the evidence", "What was done, and where the "
+                    "evidence is: a ticket, a log, a screenshot."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. The "
+                     "person who did the maintenance signs."),
+    }),
+    "qmssoftware": ("registers", "Software used in the QMS fields", {
+        "name": ("Name", "The software, for example \"GitHub Actions\" or \"SAMD_QMS\"."),
+        "version": ("Version in use", "The version in use now. Changing it after validation "
+                    "flags the software for revalidation."),
+        "use": ("Used for", "In the QMS (ISO 13485 4.1.6), for production and service "
+                "provision such as building and deploying the device (7.5.6), or for "
+                "monitoring and measurement such as test tools (7.6)."),
+        "supplier": ("Supplier", "The supplier, from the supplier register, if any."),
+        "intended_use": ("Intended use", "What it is used for in the QMS and by whom."),
+        "risk": ("Risk", "The risk if the software fails or gives a wrong result. It sets how "
+                 "much validation is needed."),
+        "validation_approach": ("Validation approach", "How it is validated, proportionate to "
+                                "risk: vendor assessment, configuration review, test scripts, "
+                                "monitoring in use."),
+        "revalidation_triggers": ("Revalidation triggers", "Changes that need revalidation, "
+                                  "for example a major version or a configuration change."),
+    }),
+    "softwarevalidation": ("registers", "Software validation fields", {
+        "outcome": ("Outcome", "Validated for its intended use, or not fit for use."),
+        "summary": ("Validation done, and the evidence", "What was done to validate the "
+                    "version in use, and where the evidence is kept."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. QA "
+                     "signs."),
+    }),
+    "trendthreshold": ("analysis", "Trend threshold fields", {
+        "metric": ("Count", "What is counted: post-market reports, complaints, problem reports "
+                   "(all or critical and major), incidents, nonconformities, audits with "
+                   "nonconformities, or CAPAs still open after the window."),
+        "device": ("Device", "The device counted. Leave empty to count across every device "
+                   "and QMS-wide records."),
+        "window_days": ("Window (days)", "The rolling period counted, ending today."),
+        "limit": ("Limit", "A count above this is a breach: QA is told and the analysis page "
+                  "offers to raise a CAPA."),
+        "rationale": ("Rationale", "Why this limit: the baseline rate, the risk file's expected "
+                      "frequency or the PMS plan's trend criteria."),
+        "active": ("Active", "Untick to stop checking the threshold. It stays in the history."),
+    }),
+    "regulatorysubmission": ("records", "Regulatory submission fields", {
+        "market": ("Market", "The market whose authority receives the report: UK (MHRA), EU "
+                   "(competent authority, via EUDAMED) or US (FDA)."),
+        "kind": ("Kind", "Initial, follow-up, final, trend, FSCA (or correction and removal), "
+                 "periodic or other report."),
+        "authority": ("Authority", "Who receives it. Leave empty for the market's usual "
+                      "authority."),
+        "due_date": ("Due", "When it must be submitted. Leave empty for a trend report to use "
+                     "the market's default deadline."),
+        "notes": ("Notes", "Anything else worth knowing, such as what was asked for."),
+    }),
+    "submit": ("records", "Submission fields", {
+        "submitted_on": ("Submitted on", "The date the report was submitted."),
+        "reference": ("Authority reference", "The reference the authority gave, e.g. the MHRA "
+                      "or EUDAMED reference or the FDA report number."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. "
+                     "Regulatory affairs, QA or the Clinical Safety Officer sign."),
+    }),
     "login": ("getting-started", "Sign-in fields", {
         "username": ("Username", "Your {product} username, from your administrator."),
         "password": ("Password", "Your {product} password. If you use single sign-on, choose "
@@ -738,6 +1008,10 @@ FORM_GROUPS = {
     "DocumentImportForm": "documentimport", "DocumentLinkForm": "documentlink",
     "ObjectiveReviewForm": "objectivereview", "CompetenceAssessmentForm": "competenceassess",
     "TrainingEffectivenessForm": "trainingeffect", "RetentionDecisionForm": "retentiondecision",
+    "AppointmentSignForm": "appointmentsign", "MaintenanceForm": "maintenance",
+    "SoftwareValidationForm": "softwarevalidation",
+    "TrainingRecordEffectivenessForm": "trainingrecordeffect",
+    "SubmitForm": "submit",
 }
 
 

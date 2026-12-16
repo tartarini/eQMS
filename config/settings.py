@@ -205,6 +205,42 @@ QMS_VIGILANCE_DEADLINES = {
     "death_or_serious_deterioration": {"label": "Death or unanticipated serious deterioration", "days": 10},
     "other_serious_incident": {"label": "Other serious incident", "days": 15},
 }
+# Regulatory submissions per market (ISO 13485 8.2.3, 7.2.3). For each market and kind of
+# report: (days, working_days, rule). Incident deadlines run from the date aware, by the
+# incident's deadline category; other kinds run from the day the submission is planned.
+# Check these against the current regulations and your procedures before relying on them.
+QMS_SUBMISSION_RULES = {
+    "UK": {
+        "authority": "MHRA",
+        "public_health_threat": (2, False, "UK MDR 2002 (post-market surveillance amendments)"),
+        "death_or_serious_deterioration": (10, False, "UK MDR 2002 (post-market surveillance "
+                                                      "amendments)"),
+        "other_serious_incident": (15, False, "UK MDR 2002 (post-market surveillance "
+                                              "amendments)"),
+        "trend": (15, False, "UK MDR 2002 trend reporting"),
+        "fsca": (0, False, "UK MDR 2002: notify the MHRA before or when the FSCA starts"),
+    },
+    "EU": {
+        "authority": "National competent authority (EUDAMED)",
+        "public_health_threat": (2, False, "EU MDR Art. 87(4)"),
+        "death_or_serious_deterioration": (10, False, "EU MDR Art. 87(5)"),
+        "other_serious_incident": (15, False, "EU MDR Art. 87(3)"),
+        "trend": (15, False, "EU MDR Art. 88 (set by your PMS procedure)"),
+        "fsca": (0, False, "EU MDR Art. 87(1)(b): report before the FSCA, unless urgent"),
+    },
+    "US": {
+        "authority": "FDA",
+        "public_health_threat": (5, True, "21 CFR 803.53 (5-day report)"),
+        "death_or_serious_deterioration": (30, False, "21 CFR 803.50 (30-day report)"),
+        "other_serious_incident": (30, False, "21 CFR 803.50 (30-day report)"),
+        "trend": (30, False, "21 CFR 803.50 (set by your procedure)"),
+        "fsca": (10, True, "21 CFR 806.10 (correction or removal, 10 working days)"),
+    },
+}
+# Periodic post-market reports under EU MDR: PSUR at least every 12 months for class IIb and
+# III, every 24 months for class IIa (Art. 86); a PMS report for class I, updated when
+# necessary (Art. 85; 0 = no fixed period).
+QMS_PERIODIC_REPORT_MONTHS = {"I": 0, "Is": 0, "Im": 0, "Ir": 0, "IIa": 24, "IIb": 12, "III": 12}
 # Approvals marked "independent" cannot be signed by the record's author.
 QMS_REQUIRE_INDEPENDENT_APPROVAL = True
 # generate_pms_activities creates activities this many days before they are due.

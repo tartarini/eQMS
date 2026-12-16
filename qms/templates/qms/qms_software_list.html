@@ -1,0 +1,19 @@
+{% extends "qms/base.html" %}
+{% block title %}Software used in the QMS – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Software used in the QMS</h1>
+  <a class="btn" href="{% url 'qms:software_create' %}">New software</a>
+</div>
+<p class="muted small" style="max-width:760px">Software used in the QMS (ISO 13485 4.1.6), in production and service provision (7.5.6) and for monitoring and measurement (7.6), each validated by QA for its intended use before first use and again when the version in use changes, with effort proportionate to risk.</p>
+<div class="panel">
+<table>
+  <tr><th>Software</th><th>Version in use</th><th>Used for</th><th>Risk</th><th>Validation</th></tr>
+  {% for s in items %}
+  <tr><td><a href="{% url 'qms:software_detail' s.ref %}">{{ s.ref }}</a> {{ s.name }}</td><td>{{ s.version }}</td>
+    <td class="small">{{ s.get_use_display }}</td><td>{{ s.get_risk_display }}</td>
+    <td>{% if s.status == "retired" %}<span class="badge">Retired</span>{% elif s.needs_validation %}<span class="badge warn">{% if s.status == "validated" %}revalidate: validated {{ s.validated_version }}{% else %}{{ s.get_status_display }}{% endif %}</span>{% else %}<span class="badge done">Validated {{ s.validated_on|date:"d M Y" }}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">No software recorded yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

@@ -95,6 +95,9 @@ class Base(TestCase):
                                        verified_on=__import__("datetime").date.today())
         soup.devices.add(self.dev)
         self.complete_checklist()
+        release = Record.objects.create(device=self.dev, record_type=wf.RELEASE, title="2.3.1",
+                                        software_version="2.3.1", created_by=self.eng)
+        Record.objects.filter(pk=release.pk).update(status="closed")  # an authorised release
 
     def complete_checklist(self, device=None):
         from . import conformity
@@ -164,8 +167,8 @@ class DeviceScopingTests(Base):
         self.assertEqual(AuditEvent.for_object(s).last().changes["devices"], {"added": ["SKN"]})
 
     def test_records_must_have_a_device(self):
-        from django.db import IntegrityError
-        with self.assertRaises(IntegrityError):
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):  # only QMS_SCOPE_TYPES may have no device
             Record.objects.create(record_type=wf.PROBLEM_REPORT, title="orphan")
 
 
@@ -438,7 +441,9 @@ class SoftwareItemMigrationTests(TransactionTestCase):
 
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes("qms"))
+        # Every app's latest migration: going back also unapplied apps that depend on qms
+        # (pms), and later tests need their tables.
+        executor.migrate(executor.loader.graph.leaf_nodes())
         self.assertEqual(Record.objects.get(ref="PR-9001").software_item, "ASR")
         self.assertEqual(Hazard.objects.get(ref="HAZ-901").software_item, "Web app")
         dev = Device.objects.get(code="LEG")

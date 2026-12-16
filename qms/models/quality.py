@@ -4,6 +4,8 @@
 * ``AuditProgrammeItem`` the internal audit programme: what is audited, and how often (8.2.4)
 * ``CompetenceRecord``   competence for a role: education, training, skills, experience (6.2)
 * ``RetentionDecision``  the recorded decision when a retention period ends (4.2.4, 4.2.5)
+* ``Appointment``        organisation-wide appointments: management representative (5.5.2),
+  PRRC (EU MDR Art. 15), UK Responsible Person
 * ``ConformityRequirement`` the Essential Requirements (UK MDR 2002) or General Safety and
   Performance Requirements (EU MDR) checklist for a device's technical file
 
@@ -87,15 +89,21 @@ class QualityObjective(AuditedModel):
 
 
 class AuditProgrammeItem(AuditedModel):
-    """One line of the internal audit programme for a device (ISO 13485 8.2.4).
+    """One line of the audit and review programme: an internal audit of a process (ISO 13485
+    8.2.4) or a management review (5.6.1), at planned intervals, for a device or the whole QMS.
 
-    ``services.generate_planned_audits`` raises an Internal Audit record when the next audit
-    falls within ``QMS_AUDIT_HORIZON_DAYS``, and moves ``next_due`` on by the interval.
+    ``services.generate_planned_audits`` raises the Internal Audit or Management Review record
+    when the next one falls within ``QMS_AUDIT_HORIZON_DAYS``, and moves ``next_due`` on by the
+    interval.
     """
-    AUDITED = ["device_id", "area", "scope", "interval_months", "next_due", "active"]
+    KINDS = [(wf.INTERNAL_AUDIT, "Internal audit"), (wf.MANAGEMENT_REVIEW, "Management review")]
+    AUDITED = ["kind", "device_id", "area", "scope", "interval_months", "next_due",
+               "process_id", "active"]
 
-    device = models.ForeignKey("Device", on_delete=models.PROTECT,
-                               related_name="audit_programme")
+    kind = models.CharField(max_length=30, choices=KINDS, default=wf.INTERNAL_AUDIT)
+    device = models.ForeignKey("Device", null=True, blank=True, on_delete=models.PROTECT,
+                               related_name="audit_programme",
+                               help_text="Leave empty for the whole QMS.")
     area = models.CharField("Process or area", max_length=200,
                             help_text="The process audited, e.g. 'Design and development'.")
     scope = models.TextField(
@@ -104,6 +112,9 @@ class AuditProgrammeItem(AuditedModel):
         default=12, help_text="Months between audits, based on the importance of the process "
                               "and the results of earlier audits.")
     next_due = models.DateField("Next audit due")
+    process = models.ForeignKey(
+        "QmsProcess", null=True, blank=True, on_delete=models.PROTECT, related_name="audits",
+        help_text="The QMS process audited, from the process register.")
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -111,7 +122,7 @@ class AuditProgrammeItem(AuditedModel):
         ordering = ["device__code", "next_due", "area"]
 
     def __str__(self):
-        return f"{self.device.code}: {self.area}"
+        return f"{self.device.code if self.device_id else 'QMS'}: {self.area}"
 
     @property
     def audit_ref(self):
@@ -270,3 +281,157 @@ class ConformityRequirement(AuditedModel):
         if self.applies == "yes" and not (self.method.strip() and self.evidence.strip()):
             return "Give the method of compliance and the evidence."
         return ""
+
+
+class Appointment(AuditedModel):
+    """A named person appointed to an organisation-wide role, signed by top management.
+
+    ISO 13485 5.5.2 asks top management to appoint a management representative and document
+    their responsibilities and authority; EU MDR Art. 15 (PRRC) and the UK Responsible Person
+    are appointed the same way. An appointment takes effect when a member of top management,
+    who is not the appointee, signs it. It then ends any earlier appointment to the same role.
+    """
+    ROLES = [
+        ("management_representative", "Management representative (ISO 13485 5.5.2)"),
+        ("prrc", "Person responsible for regulatory compliance (EU MDR Art. 15)"),
+        ("uk_responsible_person", "UK Responsible Person (UK MDR 2002)"),
+    ]
+    STATUSES = [("draft", "Awaiting signature"), ("active", "In effect"), ("ended", "Ended")]
+    AUDITED = ["role", "user_id", "responsibilities", "effective_from", "status", "ended_on"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    role = models.CharField(max_length=40, choices=ROLES)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="appointments", verbose_name="Person appointed")
+    responsibilities = models.TextField(
+        "Responsibilities and authority",
+        help_text="What the person is responsible for and the authority they hold, e.g. "
+                  "ensuring QMS processes are documented, reporting on the QMS to top "
+                  "management, promoting awareness of regulatory requirements.")
+    effective_from = models.DateField("Effective from")
+    status = models.CharField(max_length=10, choices=STATUSES, default="draft", editable=False)
+    ended_on = models.DateField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["role", "-effective_from"]
+
+    def __str__(self):
+        return f"{self.ref} {self.get_role_display()}: {self.user.get_username()}"
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    @property
+    def device(self):
+        """Organisation-wide: no device, so role checks look at roles held on any device."""
+        return None
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        if old.status != "draft":
+            raise ImmutableError(f"{self.ref} is signed; appoint again with a new appointment.")
+        if old.status != self.status:
+            raise ImmutableError("An appointment takes effect only by a signature.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(Appointment, "APPT")
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
+
+
+class RoleCompetence(AuditedModel):
+    """The competence a QMS role requires (ISO 13485 6.2 a): education, training, skills and
+    experience. Competence records are assessed against it."""
+    AUDITED = ["role", "education", "training", "skills", "experience", "active"]
+
+    role = models.CharField(max_length=40, unique=True, choices=[(r, r) for r in wf.ROLES])
+    education = models.TextField("Education", blank=True,
+                                 help_text="e.g. a degree in a relevant field; for a Clinical "
+                                           "Safety Officer, registration as a clinician.")
+    training = models.TextField("Training", blank=True,
+                                help_text="e.g. ISO 13485 internal auditor, DCB0129 clinical "
+                                          "risk management, IEC 62304.")
+    skills = models.TextField("Skills", blank=True)
+    experience = models.TextField("Experience", blank=True,
+                                  help_text="e.g. two years in software for regulated products.")
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["role"]
+        verbose_name = "role competence profile"
+
+    def __str__(self):
+        return f"Competence required: {self.role}"
+
+    @property
+    def audit_ref(self):
+        return f"Role competence {self.role}"
+
+    @property
+    def device(self):
+        return None
+
+
+class TrainingRecord(AuditedModel):
+    """Training other than reading a controlled document: an external course, a conference,
+    on-the-job or internal training (ISO 13485 6.2 b to e), with a signed check of its
+    effectiveness by QA."""
+    KINDS = [("external", "External course or qualification"),
+             ("on_the_job", "On-the-job training"), ("internal", "Internal session"),
+             ("conference", "Conference or seminar"), ("self_study", "Self-study")]
+    EFFECTIVENESS = [("effective", "Effective"), ("not_effective", "Not effective")]
+    AUDITED = ["user_id", "title", "kind", "provider", "completed_on", "role", "evidence",
+               "effectiveness", "effectiveness_method"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="training_records")
+    title = models.CharField(max_length=200)
+    kind = models.CharField(max_length=20, choices=KINDS)
+    provider = models.CharField(max_length=200, blank=True,
+                                help_text="Who gave the training, or who supervised it.")
+    completed_on = models.DateField()
+    role = models.CharField(max_length=40, blank=True, choices=[(r, r) for r in wf.ROLES],
+                            help_text="The role the training is for, if any.")
+    evidence = models.CharField(max_length=300, blank=True,
+                                help_text="Where the evidence is: certificate, sign-off, link.")
+    effectiveness = models.CharField(max_length=15, blank=True, choices=EFFECTIVENESS,
+                                     editable=False)
+    effectiveness_method = models.TextField(blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-completed_on", "-id"]
+
+    def __str__(self):
+        return f"{self.ref} {self.title}"
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    @property
+    def device(self):
+        return None
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        for f in ("effectiveness", "effectiveness_method"):
+            if getattr(old, f) != getattr(self, f):
+                raise ImmutableError("Effectiveness is recorded only by a signed evaluation.")
+        if old.effectiveness:
+            raise ImmutableError(f"{self.ref} has been evaluated and cannot be changed.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(TrainingRecord, "TRN")
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)

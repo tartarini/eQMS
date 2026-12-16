@@ -10,10 +10,11 @@ from . import conformity, services
 from . import workflow as wf
 from .access import (accessible_devices, current_device, form_page, qms_member, require_access,
                      run, scope)
-from .forms import (AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
+from .forms import (AppointmentForm, DeploymentForm, AppointmentSignForm, AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
                     ConformityRequirementForm, ObjectiveReviewForm, QualityObjectiveForm,
                     RetentionDecisionForm, TrainingEffectivenessForm)
-from .models import (AuditEvent, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
+from .models import (Appointment, AuditEvent, Deployment, InfrastructureItem, QmsProcess,
+                     QmsSoftware, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
                      Device, QualityObjective, RetentionDecision, Signature, TrainingAssignment)
 
 
@@ -31,7 +32,7 @@ def registers(request):
     """The QMS registers at a glance."""
     devices = accessible_devices(request.user)
     objectives = scope(QualityObjective.objects.all(), request, allow_shared=True)
-    programme = scope(AuditProgrammeItem.objects.filter(active=True), request)
+    programme = scope(AuditProgrammeItem.objects.filter(active=True), request, allow_shared=True)
     return render(request, "qms/registers.html", {
         "objectives": objectives.exclude(status="retired").count(),
         "objectives_overdue": sum(o.review_overdue for o in objectives),
@@ -40,6 +41,13 @@ def registers(request):
         "competence_pending": _visible_competence(request).filter(status="pending").count(),
         "effectiveness_pending": _effectiveness_pending(request).count(),
         "retention_open": len(services.open_retention_items()),
+        "appointments_active": Appointment.objects.filter(status="active").count(),
+        "processes": QmsProcess.objects.filter(active=True).count(),
+        "infrastructure_overdue": sum(i.overdue for i in InfrastructureItem.objects.all()),
+        "infrastructure": InfrastructureItem.objects.filter(active=True).count(),
+        "software": QmsSoftware.objects.exclude(status="retired").count(),
+        "software_to_validate": sum(s.needs_validation for s in QmsSoftware.objects.all()),
+        "appointments_draft": Appointment.objects.filter(status="draft").count(),
         "devices": devices.filter(active=True).order_by("code"),
     })
 
@@ -107,7 +115,7 @@ def objective_detail(request, ref):
 @qms_member
 def audit_programme(request):
     items = scope(AuditProgrammeItem.objects.select_related("device")
-                  .prefetch_related("audits"), request)
+                  .prefetch_related("audits"), request, allow_shared=True)
     return render(request, "qms/audit_programme.html", {"items": items})
 
 
@@ -157,7 +165,13 @@ def _effectiveness_pending(request):
 
 @qms_member
 def competence_list(request):
+    from .models import RoleCompetence, TrainingRecord
+    training = TrainingRecord.objects.select_related("user")
+    if not services.user_has_role(request.user, [wf.QA]):
+        training = training.filter(user=request.user)
     return render(request, "qms/competence_list.html", {
+        "profiles": RoleCompetence.objects.all(),
+        "training_records": training[:200],
         "records": _visible_competence(request),
         "pending": _effectiveness_pending(request)[:100],
         "effect_form": TrainingEffectivenessForm(),
@@ -203,8 +217,11 @@ def competence_detail(request, ref):
                 return redirect("qms:competence_detail", ref=ref)
         else:
             messages.error(request, "Choose the outcome, record the basis and sign.")
+    from .models import RoleCompetence, TrainingRecord
     return render(request, "qms/competence_detail.html", {
         "c": obj, "assess_form": CompetenceAssessmentForm(),
+        "profile": RoleCompetence.objects.filter(role=obj.role, active=True).first(),
+        "training_records": TrainingRecord.objects.filter(user=obj.user),
         "signatures": Signature.for_object(obj),
         "events": AuditEvent.for_object(obj).order_by("-id"),
     })
@@ -222,6 +239,62 @@ def training_evaluate(request, pk):
     else:
         messages.error(request, "Choose the outcome, say how it was checked and sign.")
     return redirect("qms:competence_list")
+
+
+# --- appointments -------------------------------------------------------------------------
+
+@qms_member
+def appointment_list(request):
+    appointments = Appointment.objects.select_related("user")
+    current = {a.role: a for a in appointments if a.status == "active"}
+    return render(request, "qms/appointment_list.html", {
+        "appointments": appointments,
+        "roles": [(code, label, current.get(code)) for code, label in Appointment.ROLES],
+    })
+
+
+@qms_member
+def appointment_create(request):
+    form = AppointmentForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        obj = _save(request, form, "Appointment drafted. Top management signs it to put it in "
+                                   "effect.")
+        if obj:
+            return redirect("qms:appointment_detail", ref=obj.ref)
+    return form_page(request, form, "New appointment", reverse("qms:appointment_list"),
+                     intro="Top management appoints a management representative with documented "
+                           "responsibilities and authority (ISO 13485 5.5.2). The PRRC (EU MDR "
+                           "Art. 15) and UK Responsible Person are appointed the same way.")
+
+
+@qms_member
+def appointment_edit(request, ref):
+    obj = get_object_or_404(Appointment, ref=ref, status="draft")
+    form = AppointmentForm(request.POST or None, instance=obj, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:appointment_detail", ref=ref)
+    return form_page(request, form, f"Edit {obj.ref}",
+                     reverse("qms:appointment_detail", args=[ref]))
+
+
+@qms_member
+def appointment_detail(request, ref):
+    obj = get_object_or_404(Appointment.objects.select_related("user"), ref=ref)
+    if request.method == "POST":
+        form = AppointmentSignForm(request.POST)
+        if form.is_valid():
+            if run(request, services.sign_appointment, obj, request.user,
+                   form.cleaned_data["password"],
+                   success="Appointment signed. It is now in effect."):
+                return redirect("qms:appointment_detail", ref=ref)
+        else:
+            messages.error(request, "Enter your password or signing PIN to sign.")
+    return render(request, "qms/appointment_detail.html", {
+        "a": obj, "sign_form": AppointmentSignForm(),
+        "signatures": Signature.for_object(obj),
+        "events": AuditEvent.for_object(obj).order_by("-id"),
+    })
 
 
 # --- retention decisions -------------------------------------------------------------------
@@ -257,6 +330,50 @@ def retention(request):
 
 
 # --- conformity checklist -------------------------------------------------------------------
+
+# --- software releases and deployments -------------------------------------------------------
+
+@qms_member
+def deployments(request, code):
+    """Authorised releases of a device and where each runs (ISO 13485 7.5.8, 7.5.9)."""
+    device = get_object_or_404(Device, code=code)
+    require_access(request, device)
+    form = DeploymentForm(request.POST or None, device=device)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Deployment recorded."):
+            return redirect("qms:deployments", code=code)
+    rows = device.deployments.select_related("release")
+    return render(request, "qms/deployments.html", {
+        "device": device, "form": form,
+        "active": [d for d in rows if d.active],
+        "retired": [d for d in rows if not d.active],
+        "releases": device.records.filter(record_type=wf.RELEASE).order_by("-created_at"),
+    })
+
+
+@qms_member
+def deployment_edit(request, pk):
+    obj = get_object_or_404(Deployment.objects.select_related("device"), pk=pk)
+    require_access(request, obj.device)
+    form = DeploymentForm(request.POST or None, instance=obj, device=obj.device)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:deployments", code=obj.device.code)
+    return form_page(request, form, f"Edit deployment at {obj.site}",
+                     reverse("qms:deployments", args=[obj.device.code]),
+                     intro="Set Retired on when the site stops running this release, for example "
+                           "after an upgrade (record the new release as its own deployment).")
+
+
+@qms_member
+def trace_matrix(request, code):
+    """Design inputs to outputs, verification and validation (ISO 13485 7.3.4, 7.3.6, 7.3.7)."""
+    from . import trace
+    device = get_object_or_404(Device, code=code)
+    require_access(request, device)
+    return render(request, "qms/trace_matrix.html", {"device": device,
+                                                     "matrix": trace.build(device)})
+
 
 @qms_member
 def conformity_checklist(request, code):

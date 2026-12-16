@@ -1,0 +1,53 @@
+{% extends "qms/base.html" %}
+{% block title %}Releases and deployments {{ device.code }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:device_detail' device.code %}">{{ device.name }}</a></p>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Releases and deployments</h1>
+  <a class="btn" href="{% url 'qms:record_create' 'release' %}">New software release</a>
+</div>
+<p class="muted small" style="max-width:760px">Each software release is a record: what was built, the changes it includes, how it was verified, the anomalies it ships with, and QA's signed release authorisation (ISO 13485 7.3.8, 7.5.1, 8.2.6; IEC 62304 5.8). Deployments record which sites run which authorised release (7.5.8, 7.5.9), so a field safety notice can reach every affected site.</p>
+
+<h2 style="margin-top:24px">Releases</h2>
+<div class="panel">
+<table>
+  <tr><th>Release</th><th>Version</th><th>UDI-DI</th><th>Status</th><th>Authorised</th></tr>
+  {% for r in releases %}
+  <tr><td><a href="{% url 'qms:record_detail' r.ref %}">{{ r.ref }}</a></td><td>{{ r.software_version|default:"—" }}</td>
+    <td class="small">{{ r.udi_di|default:"—" }}</td>
+    <td>{% if r.status == "closed" %}<span class="badge done">Released</span>{% else %}<span class="badge">{{ r.get_status_display }}</span>{% endif %}</td>
+    <td>{% if r.status == "closed" %}{{ r.closed_at|date:"d M Y" }}{% else %}—{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">No releases yet.</td></tr>{% endfor %}
+</table>
+</div>
+
+<h2 style="margin-top:24px">Where it runs now</h2>
+<div class="panel">
+<table>
+  <tr><th>Site or deploying organisation</th><th>Version</th><th>Since</th><th></th></tr>
+  {% for d in active %}
+  <tr><td>{{ d.site }}</td><td><a href="{% url 'qms:record_detail' d.release.ref %}">{{ d.release.software_version }}</a></td>
+    <td>{{ d.deployed_on|date:"d M Y" }}</td><td><a class="small" href="{% url 'qms:deployment_edit' d.pk %}">Edit or retire</a></td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">No active deployments.</td></tr>{% endfor %}
+</table>
+</div>
+
+<div class="panel" style="max-width:760px">
+  <h2 style="margin-top:0">Record a deployment</h2>
+  {% if form.fields.release.queryset.exists %}
+  <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Record deployment</button></form>
+  {% else %}<p class="muted small">A release must be authorised before it can be deployed.</p>{% endif %}
+</div>
+
+{% if retired %}
+<h2 style="margin-top:24px">Retired deployments</h2>
+<div class="panel">
+<table>
+  <tr><th>Site</th><th>Version</th><th>From</th><th>To</th></tr>
+  {% for d in retired %}
+  <tr><td>{{ d.site }}</td><td>{{ d.release.software_version }}</td><td>{{ d.deployed_on|date:"d M Y" }}</td><td>{{ d.retired_on|date:"d M Y" }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
+{% endblock %}

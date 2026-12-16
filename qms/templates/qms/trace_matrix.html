@@ -1,0 +1,29 @@
+{% extends "qms/base.html" %}
+{% block title %}Design trace matrix {{ device.code }} – SAMD_QMS{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{% url 'qms:device_detail' device.code %}">{{ device.name }}</a></p>
+<h1>Design trace matrix</h1>
+<p class="muted small" style="max-width:760px">Each design input, the outputs that satisfy it, the verification of each output and the validation of the input (ISO 13485 7.3.4, 7.3.6, 7.3.7). Built from the <em>satisfies</em> and <em>verifies</em> links on Design Control records.{% if matrix.gaps %} <span class="badge warn">{{ matrix.gaps }} gap(s)</span>{% endif %}</p>
+<div class="panel">
+<table>
+  <tr><th>Design input</th><th>Design output</th><th>Verification</th><th>Validation</th></tr>
+  {% for row in matrix.rows %}
+    {% for o in row.outputs %}
+    <tr>
+      {% if forloop.first %}<td rowspan="{{ row.outputs|length }}"><a href="{% url 'qms:record_detail' row.input.ref %}">{{ row.input.ref }}</a> {{ row.input.title }} <span class="badge">{{ row.input.get_status_display }}</span></td>{% endif %}
+      <td><a href="{% url 'qms:record_detail' o.output.ref %}">{{ o.output.ref }}</a> {{ o.output.title }} <span class="badge">{{ o.output.get_status_display }}</span></td>
+      <td>{% for v in o.verifications %}<a href="{% url 'qms:record_detail' v.ref %}">{{ v.ref }}</a> <span class="badge">{{ v.get_status_display }}</span>{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="badge warn">not verified</span>{% endfor %}</td>
+      {% if forloop.first %}<td rowspan="{{ row.outputs|length }}">{% for v in row.validations %}<a href="{% url 'qms:record_detail' v.ref %}">{{ v.ref }}</a>{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="muted small">none</span>{% endfor %}</td>{% endif %}
+    </tr>
+    {% empty %}
+    <tr><td><a href="{% url 'qms:record_detail' row.input.ref %}">{{ row.input.ref }}</a> {{ row.input.title }}</td><td><span class="badge warn">no output</span></td><td>—</td>
+      <td>{% for v in row.validations %}<a href="{% url 'qms:record_detail' v.ref %}">{{ v.ref }}</a>{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="muted small">none</span>{% endfor %}</td></tr>
+    {% endfor %}
+  {% empty %}<tr><td colspan="4" class="muted">No design inputs yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% if matrix.orphan_outputs %}
+<h2 style="margin-top:24px">Outputs not linked to an input</h2>
+<div class="panel"><ul>{% for o in matrix.orphan_outputs %}<li><a href="{% url 'qms:record_detail' o.ref %}">{{ o.ref }}</a> {{ o.title }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endblock %}

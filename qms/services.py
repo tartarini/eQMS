@@ -134,6 +134,8 @@ def perform_transition(record: Record, name: str, user, comment: str = "",
             raise TransitionError(errors)
 
         from_status = record.status
+        for effect in transition.effects:
+            effect(record)
         if transition.signature:
             sign(record, user, password, transition.signature, from_status=from_status,
                  to_status=transition.target, transition=transition.name, comment=comment)
@@ -637,6 +639,38 @@ def risk_matrix(which="initial", device=None, hazards=None):
 
 # --- suppliers -------------------------------------------------------------------------
 
+def supplier_performance(supplier: Supplier, today: date = None) -> dict:
+    """The supplier's performance since its last evaluation (or the last 12 months): the
+    nonconformities and CAPAs that name it, and the state of its agreements (ISO 13485 7.4.1)."""
+    today = today or date.today()
+    since = supplier.last_evaluated or add_months(today, -12)
+    records = supplier.records.filter(created_at__date__gte=since)
+    ncs = records.filter(record_type=wf.NONCONFORMANCE)
+    capas = records.filter(record_type=wf.CAPA)
+    agreements = list(supplier.agreements.filter(active=True))
+    open_states = wf.TERMINAL_STATES
+    summary = {
+        "since": since,
+        "nonconformities": ncs.count(),
+        "nonconformities_open": ncs.exclude(status__in=open_states).count(),
+        "capas": capas.count(),
+        "capas_open": capas.exclude(status__in=open_states).count(),
+        "records": list(records.order_by("-created_at")[:20]),
+        "agreements": agreements,
+        "expired": [a for a in agreements if a.expired],
+        "no_quality_agreement": not any(a.kind == "quality" and not a.expired
+                                        for a in agreements),
+    }
+    summary["text"] = (
+        f"Performance since {since:%d %b %Y}: {summary['nonconformities']} nonconformities "
+        f"({summary['nonconformities_open']} open), {summary['capas']} CAPAs "
+        f"({summary['capas_open']} open); "
+        + (f"{len(summary['expired'])} agreement(s) expired; " if summary["expired"] else "")
+        + ("no quality agreement in date." if summary["no_quality_agreement"]
+           else "quality agreement in date."))
+    return summary
+
+
 def evaluate_supplier(supplier: Supplier, user, secret: str, outcome: str, notes: str):
     errors = _role_error(user, [wf.QA])
     require(errors, outcome in dict(Supplier.STATUSES) and outcome != "proposed",
@@ -645,6 +679,8 @@ def evaluate_supplier(supplier: Supplier, user, secret: str, outcome: str, notes
     _check_secret(errors, user, secret)
     if errors:
         raise TransitionError(errors)
+    performance = supplier_performance(supplier)["text"]
+    notes = f"{notes}\n\n{performance}"
     with transaction.atomic():
         old = supplier.status
         supplier.status = outcome
@@ -697,18 +733,25 @@ def generate_planned_audits(today: date = None, horizon_days: int = None) -> lis
     horizon = today + timedelta(days=horizon_days if horizon_days is not None
                                 else settings.QMS_AUDIT_HORIZON_DAYS)
     created = []
-    for item in AuditProgrammeItem.objects.filter(active=True, device__active=True,
-                                                  next_due__lte=horizon):
+    from django.db.models import Q
+    for item in AuditProgrammeItem.objects.filter(
+            Q(device__isnull=True) | Q(device__active=True), active=True, next_due__lte=horizon):
         with transaction.atomic():
             item = AuditProgrammeItem.objects.select_for_update().get(pk=item.pk)
             if item.audits.exclude(status__in=wf.TERMINAL_STATES).exists():
                 continue
             due = item.next_due
-            created.append(Record.objects.create(
-                record_type=wf.INTERNAL_AUDIT, device=item.device,
-                title=f"Internal audit: {item.area} – due {due:%d %b %Y}",
-                audit_scope=item.scope, planned_date=due, audit_programme=item,
-            ))
+            if item.kind == wf.MANAGEMENT_REVIEW:
+                created.append(Record.objects.create(
+                    record_type=wf.MANAGEMENT_REVIEW, device=item.device,
+                    title=f"Management review: {item.area} – due {due:%d %b %Y}",
+                    description=item.scope, planned_date=due, audit_programme=item))
+            else:
+                created.append(Record.objects.create(
+                    record_type=wf.INTERNAL_AUDIT, device=item.device,
+                    title=f"Internal audit: {item.area} – due {due:%d %b %Y}",
+                    audit_scope=item.scope, planned_date=due, audit_programme=item,
+                ))
             item.next_due = add_months(due, item.interval_months)
             item.save()
     return created
@@ -738,6 +781,272 @@ def assess_competence(record, user, secret: str, outcome: str, assessment: str,
     return record
 
 
+def sign_appointment(appointment, user, secret: str):
+    """Top management signs an appointment (ISO 13485 5.5.2), which puts it in effect and ends
+    any earlier appointment to the same role. Nobody signs their own appointment."""
+    from .models import Appointment
+    errors = _role_error(user, [wf.TOP_MANAGEMENT])
+    require(errors, appointment.status == "draft", "This appointment is already signed.")
+    require(errors, appointment.user_id != user.pk,
+            "Needs independent sign-off: nobody signs their own appointment.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    today = timezone.localdate()
+    with transaction.atomic():
+        for earlier in Appointment.objects.select_for_update().filter(
+                role=appointment.role, status="active").exclude(pk=appointment.pk):
+            earlier.status = "ended"
+            earlier.ended_on = max(today, earlier.effective_from)
+            earlier.save(_via_workflow=True, _actor=user,
+                         _comment=f"Replaced by {appointment.ref}")
+        appointment.status = "active"
+        sign(appointment, user, secret, "Appointment", from_status="draft", to_status="active",
+             comment=appointment.get_role_display())
+        appointment.save(_via_workflow=True, _actor=user)
+    return appointment
+
+
+def record_maintenance(item, user, secret: str, performed_on, outcome: str, details: str):
+    """Record maintenance done on an infrastructure item (ISO 13485 6.3), signed by the person
+    who did it. The next due date moves on from the date it was done."""
+    from .models import MaintenanceRecord
+    errors = _role_error(user, [wf.ENGINEER, wf.QA])
+    require(errors, item.active, f"{item.ref} is not active.")
+    require(errors, outcome in dict(MaintenanceRecord.OUTCOMES), "Choose the outcome.")
+    require(errors, bool(details.strip()), "Say what was done and where the evidence is.")
+    require(errors, performed_on is not None and performed_on <= timezone.localdate(),
+            "Give the date it was done (not in the future).")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        rec = MaintenanceRecord(item=item, performed_on=performed_on, outcome=outcome,
+                                details=details, performed_by=user)
+        rec.save(_actor=user)
+        sign(rec, user, secret, "Maintenance record", comment=f"{outcome}: {details}")
+        if outcome != "not_done":
+            item.next_due = add_months(performed_on, item.interval_months)
+            item.save(_actor=user, _comment=f"Maintenance done {performed_on}")
+    return rec
+
+
+def validate_software(software, user, secret: str, outcome: str, summary: str):
+    """QA records, with a signature, whether software used in the QMS is validated for its
+    intended use at the version in use (ISO 13485 4.1.6, 7.5.6, 7.6)."""
+    errors = _role_error(user, [wf.QA])
+    require(errors, software.status != "retired", f"{software.ref} is retired.")
+    require(errors, outcome in ("validated", "not_validated"), "Choose the outcome.")
+    require(errors, bool(summary.strip()),
+            "Summarise the validation done and where the evidence is.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        software.status = outcome
+        software.validated_version = software.version if outcome == "validated" else ""
+        software.validated_on = timezone.localdate()
+        software.validation_summary = summary
+        sign(software, user, secret, "Software validation", to_status=outcome,
+             comment=f"{software.version}: {summary}")
+        software.save(_via_workflow=True, _actor=user, _comment=summary)
+    return software
+
+
+def raise_trend_capa(threshold, user):
+    """QA raises a CAPA for a breached trend threshold (ISO 13485 8.4, 8.5.2). The CAPA is for
+    the threshold's device, or the whole QMS, and carries the count and the window."""
+    from .analysis import METRICS, evaluate
+    errors = _role_error(user, [wf.QA], threshold.device)
+    result = evaluate([threshold])[0]
+    require(errors, threshold.active, f"{threshold.ref} is not active.")
+    require(errors, result["breached"], f"{threshold.ref} is not breached.")
+    require(errors, not result["capa_open"],
+            f"{threshold.capa.ref if threshold.capa_id else ''} is already open for this trend.")
+    if errors:
+        raise TransitionError(errors)
+    label, counted = METRICS[threshold.metric]
+    scope = threshold.device.code if threshold.device else "all devices"
+    with transaction.atomic():
+        capa = Record(
+            record_type=wf.CAPA, device=threshold.device, created_by=user, owner=user,
+            title=f"Trend: {label} above {threshold.limit} ({scope})",
+            description=(f"{threshold.ref}: {result['value']} {counted} of {threshold.window_days}"
+                         f" days, above the limit of {threshold.limit}.\n\nRationale for the "
+                         f"limit: {threshold.rationale}\n\nInvestigate the cause and decide "
+                         "whether the trend must be reported to the authorities (EU MDR "
+                         "Art. 88)."))
+        capa.save()
+        threshold.capa = capa
+        threshold.save(_via_workflow=True, _actor=user, _comment=f"Raised {capa.ref}")
+    return capa
+
+
+def check_thresholds(today: date = None) -> list:
+    """Daily job: note each threshold that has newly breached and tell QA once; clear the note
+    when the count falls back. Returns the thresholds newly breached."""
+    from django.urls import reverse
+
+    from . import notifications
+    from .analysis import evaluate
+    from .models import TrendThreshold
+    today = today or timezone.localdate()
+    newly = []
+    for result in evaluate(TrendThreshold.objects.filter(active=True).select_related(
+            "device", "capa"), today):
+        t = result["t"]
+        if result["breached"] and t.breached_on is None:
+            t.breached_on = today
+            t.save(_via_workflow=True, _comment=f"Breached: {result['value']} > {t.limit}")
+            newly.append(t)
+            if not result["capa_open"]:
+                notifications.send(
+                    f"Trend threshold breached: {t}",
+                    f"{t.ref} counted {result['value']} against a limit of {t.limit}. Review "
+                    "the trend on the analysis page and raise a CAPA if action is needed.",
+                    notifications.users_in_roles([wf.QA], t.device),
+                    path=reverse("qms:analysis"))
+        elif not result["breached"] and t.breached_on is not None:
+            t.breached_on = None
+            t.save(_via_workflow=True, _comment="Back within the limit")
+    return newly
+
+
+def submission_due(market: str, kind: str, start: date, category: str = "") -> tuple:
+    """(due date, rule) for a report to the authority of ``market``: an incident report by its
+    deadline category, a trend or FSCA report by its kind (settings.QMS_SUBMISSION_RULES)."""
+    rules = settings.QMS_SUBMISSION_RULES.get(market, {})
+    key = category if kind in ("initial",) else kind
+    if key not in rules or start is None:
+        return None, ""
+    days, working, rule = rules[key]
+    due = start
+    if working:
+        added = 0
+        while added < days:
+            due += timedelta(days=1)
+            if due.weekday() < 5:
+                added += 1
+    else:
+        due = start + timedelta(days=days)
+    return due, rule
+
+
+SUBMISSION_KIND_FOR = {wf.INCIDENT: "initial", wf.FIELD_SAFETY: "fsca",
+                       wf.PERIODIC_REPORT: "periodic"}
+
+
+def plan_submissions(record, user) -> list:
+    """Create the reports this record needs in each market the device is on, with their
+    deadlines (ISO 13485 8.2.3, 7.2.3): an initial report per market for an Incident, an FSCA
+    notification per market for a Field Safety Notice, and an EU submission of a class III
+    PSUR. Markets already planned are skipped."""
+    from .models import RegulatorySubmission
+    errors = _device_error(user, record.device) + _role_error(user, wf.VIGILANCE_SIGNERS,
+                                                              record.device)
+    kind = SUBMISSION_KIND_FOR.get(record.record_type)
+    require(errors, kind is not None, "This record does not need regulatory submissions.")
+    require(errors, not record.is_locked, f"{record.ref} is closed.")
+    markets = wf.device_markets(record.device)
+    require(errors, bool(markets), "Set the device's classification for each market it is "
+                                   "on (UK, EU, US) first.")
+    if record.record_type == wf.INCIDENT:
+        require(errors, bool(record.date_aware and record.deadline_category),
+                "Fill in 'Date aware' and 'Deadline category' first.")
+    if record.record_type == wf.PERIODIC_REPORT:
+        markets = ["EU"] if record.device.eu_classification == "III" else []
+        require(errors, bool(markets), "Only a class III PSUR is submitted to the notified "
+                                       "body; others are kept available on request.")
+    if errors:
+        raise TransitionError(errors)
+    start = {wf.INCIDENT: record.date_aware,
+             wf.FIELD_SAFETY: record.issued_on or timezone.localdate()}.get(
+        record.record_type, timezone.localdate())
+    created = []
+    with transaction.atomic():
+        for market in markets:
+            if record.submissions.filter(market=market, kind=kind).exists():
+                continue
+            if record.record_type == wf.PERIODIC_REPORT:
+                due, rule = record.due_date, "EU MDR Art. 86(2) (via EUDAMED)"
+            else:
+                due, rule = submission_due(market, kind, start, record.deadline_category)
+            sub = RegulatorySubmission(record=record, market=market, kind=kind, due_date=due,
+                                       rule=rule)
+            sub.save(_actor=user)
+            created.append(sub)
+    return created
+
+
+def add_submission(submission, user):
+    """Add a follow-up, final, trend or other report to the record's submissions."""
+    record = submission.record
+    errors = _device_error(user, record.device) + _role_error(user, wf.VIGILANCE_SIGNERS,
+                                                              record.device)
+    require(errors, not record.is_locked, f"{record.ref} is closed.")
+    if errors:
+        raise TransitionError(errors)
+    if submission.due_date is None and submission.kind == "trend":
+        submission.due_date, submission.rule = submission_due(
+            submission.market, "trend", timezone.localdate())
+    submission.save(_actor=user)
+    return submission
+
+
+def record_submission(submission, user, secret: str, submitted_on, reference: str):
+    """Record, with a signature, that a report was submitted to the authority."""
+    record = submission.record
+    errors = _device_error(user, record.device) + _role_error(user, wf.VIGILANCE_SIGNERS,
+                                                              record.device)
+    require(errors, not submission.submitted, f"{submission.ref} is already submitted.")
+    require(errors, submitted_on is not None and submitted_on <= timezone.localdate(),
+            "Give the date it was submitted (not in the future).")
+    require(errors, bool(reference.strip()), "Give the authority's reference.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        submission.submitted_on, submission.reference = submitted_on, reference.strip()
+        sign(submission, user, secret, "Regulatory submission", to_status="submitted",
+             comment=f"{submission.authority} {submission.reference}")
+        submission.save(_via_workflow=True, _actor=user,
+                        _comment=f"Submitted {submitted_on}: {submission.reference}")
+        if submission.market == "UK" and not record.mhra_reference:
+            record.mhra_reference = submission.reference
+            record.save(_via_workflow=True)
+    return submission
+
+
+def generate_periodic_reports(today: date = None, horizon_days: int = None) -> list:
+    """Raise the next PMS Report / PSUR for each device on the EU market whose class sets a
+    period (EU MDR Art. 86: every 12 months for class IIb and III, 24 for IIa). Idempotent."""
+    from .models import Device
+    today = today or date.today()
+    horizon = timedelta(days=horizon_days if horizon_days is not None
+                        else settings.QMS_PMS_HORIZON_DAYS)
+    created = []
+    for device in Device.objects.filter(active=True, regulatory_status="on_market"):
+        months = settings.QMS_PERIODIC_REPORT_MONTHS.get(device.eu_classification, 0)
+        if not months:
+            continue
+        reports = device.records.filter(record_type=wf.PERIODIC_REPORT)
+        last = reports.exclude(period_end__isnull=True).order_by("-period_end").first()
+        if last is None:
+            end = today + horizon
+        else:
+            if last.status not in wf.TERMINAL_STATES:
+                continue
+            end = add_months(last.period_end, months)
+        if end - horizon > today or reports.filter(period_end=end).exists():
+            continue
+        created.append(Record.objects.create(
+            record_type=wf.PERIODIC_REPORT, device=device, report_kind="psur",
+            title=f"PSUR {device.code}: period to {end:%d %b %Y}",
+            period_start=add_months(end, -months) + timedelta(days=1), period_end=end,
+            due_date=end))
+    return created
+
+
 def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
     """Evaluate whether completed training was effective (ISO 13485 6.2 d)."""
     device = assignment.version.document.device
@@ -759,6 +1068,27 @@ def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
              comment=method)
         assignment.save(_via_workflow=True, _actor=user, _comment=method)
     return assignment
+
+
+def evaluate_training_record(record, user, secret: str, outcome: str, method: str):
+    """QA evaluates whether training recorded outside document training was effective
+    (ISO 13485 6.2 d). Nobody evaluates their own training."""
+    from .models import TrainingRecord
+    errors = _role_error(user, [wf.QA])
+    require(errors, record.effectiveness == "", "Effectiveness is already evaluated.")
+    require(errors, outcome in dict(TrainingRecord.EFFECTIVENESS), "Choose the outcome.")
+    require(errors, bool(method.strip()),
+            "Say how effectiveness was checked, e.g. observed task, quiz, audit of records.")
+    require(errors, record.user_id != user.pk,
+            "Needs independent sign-off: trainees do not evaluate their own training.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        record.effectiveness, record.effectiveness_method = outcome, method
+        sign(record, user, secret, "Training effectiveness", to_status=outcome, comment=method)
+        record.save(_via_workflow=True, _actor=user, _comment=method)
+    return record
 
 
 # --- retention disposition (ISO 13485 4.2.4, 4.2.5) ---------------------------------------
@@ -817,7 +1147,16 @@ REGISTER_EDITORS = {
     "QualityObjective": (wf.QA, wf.TOP_MANAGEMENT),
     "AuditProgrammeItem": (wf.QA,),
     "CompetenceRecord": (wf.QA,),
+    "Appointment": (wf.QA, wf.TOP_MANAGEMENT),
     "ConformityRequirement": wf.ANY_ROLE,
+    "Deployment": wf.ANY_ROLE,
+    "QmsProcess": (wf.QA, wf.TOP_MANAGEMENT),
+    "InfrastructureItem": (wf.QA, wf.ENGINEER),
+    "QmsSoftware": (wf.QA, wf.ENGINEER),
+    "TrendThreshold": (wf.QA,),
+    "SupplierAgreement": (wf.QA,),
+    "RoleCompetence": (wf.QA, wf.TOP_MANAGEMENT),
+    "TrainingRecord": wf.ANY_ROLE,
 }
 
 
@@ -826,6 +1165,9 @@ def save_register_entry(obj, user):
     roles = REGISTER_EDITORS[type(obj).__name__]
     device = getattr(obj, "device", None)
     errors = _device_error(user, device) + _role_error(user, roles, device)
+    if type(obj).__name__ == "TrainingRecord":
+        require(errors, obj.user_id == user.pk or user_has_role(user, [wf.QA]),
+                "Only QA records training for someone else.")
     if errors:
         raise TransitionError(errors)
     obj.save(_actor=user)

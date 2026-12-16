@@ -7,6 +7,14 @@
 </div>
 <p class="muted small" style="max-width:760px">Education, training, skills and experience for each role, assessed and signed by QA (ISO 13485 6.2).</p>
 <div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Competence required per role</h2><a class="btn secondary" href="{% url 'qms:role_competence_create' %}">New profile</a></div>
+  <table>
+    <tr><th>Role</th><th>Education</th><th>Training</th><th>Experience</th></tr>
+    {% for p in profiles %}<tr><td><a href="{% url 'qms:role_competence_edit' p.pk %}">{{ p.role }}</a>{% if not p.active %} <span class="badge">inactive</span>{% endif %}</td><td class="small" style="white-space:pre-wrap">{{ p.education|default:"—" }}</td><td class="small" style="white-space:pre-wrap">{{ p.training|default:"—" }}</td><td class="small" style="white-space:pre-wrap">{{ p.experience|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">No profiles yet. Say what each role needs, so competence can be assessed against it.</td></tr>{% endfor %}
+  </table>
+</div>
+<div class="panel">
 <table>
   <tr><th>Record</th><th>Person</th><th>Role</th><th>Device</th><th>Status</th><th>Next review</th></tr>
   {% for c in records %}
@@ -16,6 +24,17 @@
     <td><span class="badge {% if c.status == 'competent' %}done{% elif c.status == 'not_competent' %}bad{% else %}warn{% endif %}">{{ c.get_status_display }}</span></td>
     <td>{% if c.review_overdue %}<span class="badge bad">{{ c.next_review|date:"d M Y" }}</span>{% else %}{{ c.next_review|date:"d M Y"|default:"—" }}{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="muted">No competence records yet.</td></tr>{% endfor %}
+</table>
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:24px"><h2 style="margin:0">Training records</h2><a class="btn secondary" href="{% url 'qms:training_record_create' %}">Record training</a></div>
+<p class="muted small" style="max-width:760px">External courses, conferences, on-the-job and internal training. QA checks each for effectiveness.</p>
+<div class="panel">
+<table>
+  <tr><th>Record</th><th>Person</th><th>Kind</th><th>Completed</th><th>Effectiveness</th></tr>
+  {% for t in training_records %}<tr><td><a href="{% url 'qms:training_record_detail' t.ref %}">{{ t.ref }}</a> {{ t.title }}</td><td>{{ t.user.get_full_name|default:t.user.get_username }}</td><td class="small">{{ t.get_kind_display }}</td><td>{{ t.completed_on|date:"d M Y" }}</td>
+    <td>{% if t.effectiveness %}<span class="badge {% if t.effectiveness == 'effective' %}done{% else %}bad{% endif %}">{{ t.get_effectiveness_display }}</span>{% else %}<span class="badge warn">to evaluate</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">No training records.</td></tr>{% endfor %}
 </table>
 </div>
 
