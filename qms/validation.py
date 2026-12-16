@@ -994,6 +994,30 @@ REQUIREMENTS = [
      ["test_suppliers_competence.CompetenceTests.test_training_records_and_their_effectiveness",
       "test_suppliers_competence.CompetenceTests.test_training_record_pages"],
      []),
+    ("URS-167", "Vigilance", "Incidents and Field Safety Notices plan a report to the "
+     "authority of each market the device is on (UK, EU, US), with deadlines from the "
+     "configured rules (date aware and deadline category; working days where the rule says "
+     "so). Submissions are recorded with a signature and the authority's reference, and then "
+     "locked; a UK reference fills in the MHRA reference.", "H",
+     ["test_submissions.SubmissionTests.test_deadlines_per_market",
+      "test_submissions.SubmissionTests.test_an_incident_is_reported_in_every_market_before_it_moves_on",
+      "test_submissions.SubmissionTests.test_a_trend_report_gets_the_default_deadline",
+      "test_submissions.SubmissionTests.test_submission_pages"],
+     []),
+    ("URS-168", "Vigilance", "An Incident cannot be recorded as reported, nor a Field Safety "
+     "Notice issued, until each market has a submitted report; neither closes while a "
+     "submission is pending.", "H",
+     ["test_submissions.SubmissionTests.test_an_incident_is_reported_in_every_market_before_it_moves_on",
+      "test_submissions.SubmissionTests.test_a_field_safety_notice_notifies_each_market",
+      "test_submissions.SubmissionTests.test_pending_submissions_block_closure"],
+     []),
+    ("URS-169", "Vigilance", "PMS Reports / PSURs are raised for devices on the EU market at "
+     "the interval their class requires, need the PMS summary and benefit-risk conclusion, "
+     "are approved independently, and a class III PSUR needs its submission to the notified "
+     "body recorded.", "M",
+     ["test_submissions.PeriodicReportTests.test_psurs_are_raised_at_the_interval_of_the_class",
+      "test_submissions.PeriodicReportTests.test_a_psur_is_approved_independently_and_class_iii_needs_its_submission"],
+     []),
 ]
 
 

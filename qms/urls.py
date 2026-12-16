@@ -30,6 +30,12 @@ urlpatterns = [
     path("records/<str:ref>/unlink/<int:link_id>/", views.record_unlink, name="record_unlink"),
     path("records/<str:ref>/attach/", views.record_attach, name="record_attach"),
     path("records/<str:ref>/audit.csv", views.audit_export, name="record_audit_export"),
+    path("records/<str:ref>/submissions/plan/", views_registers.submission_plan,
+         name="submission_plan"),
+    path("records/<str:ref>/submissions/new/", views_registers.submission_create,
+         name="submission_create"),
+    path("submissions/<str:ref>/submit/", views_registers.submission_submit,
+         name="submission_submit"),
     path("attachments/<int:pk>/", views.attachment_download, name="attachment_download"),
     # Document control and training
     path("documents/", views_docs.document_list, name="document_list"),

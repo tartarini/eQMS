@@ -1,7 +1,7 @@
 # ISO 13485:2016 clauses 4–8: application coverage matrix
 
 Standard: BS EN ISO 13485:2016+A11:2021 (annotated copy supplied by the user).
-Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 7 of the
+Last reviewed in December 2026, against `main` plus the changes of Phases 0 to 8 of the
 [implementation plan](iso13485-implementation-plan.md). Each remaining gap names the phase of that
 plan that closes it.
 
@@ -84,7 +84,7 @@ root and name the class or function rather than a line number, so they stay vali
 | 7.1 (risk) | Risk management in product realisation | Supported | `qms/models/risk.py` (`Hazard`, `RiskControl`); CSO review and QA acceptance in `qms/services.py` | |
 | 7.2.1 | Determine product requirements: customer, intended use, regulatory, user training, own requirements | Partial | `Device` (intended purpose, users, population, classifications); design inputs | User training requirements are not a field. |
 | 7.2.2 | Review of requirements before commitment to supply | Organisational | — | Contract review; usually not applicable to own-brand software. |
-| 7.2.3 | Communication with customers and regulators; advisory notices | Partial | Complaint, Incident and Field Safety Notice records | Regulatory communication is modelled for the MHRA only. **Phase 8:** UK, EU and US. |
+| 7.2.3 | Communication with customers and regulators; advisory notices | Supported | Complaint, Incident and Field Safety Notice records; `RegulatorySubmission` per market (UK, EU, US) with deadlines from `QMS_SUBMISSION_RULES`, signed when submitted; `_fsca_notified` before a notice is issued | |
 | 7.3.1–7.3.2 | Design and development procedures and planning: stages, reviews, V&V, responsibilities, traceability, resources | Supported | `DESIGN_ELEMENTS` ("plan"); `qms/workflow.py` (`DESIGN_CONTROL`); `qms/doc_route.py` (stage gates) | The design and development plan is a signed design record. |
 | 7.3.3 | Design inputs, reviewed and approved | Supported | `DESIGN_CONTROL`: submit requires acceptance criteria; independent QA approval | Completeness of the input set is a review judgement. |
 | 7.3.4 | Design outputs: meet inputs; acceptance criteria; verifiable against inputs; approved before release | Supported | Acceptance criteria required before submit; signed approval; `_design_traced` (an output needs a `satisfies` link to an approved input); `qms/trace.py` | |
@@ -118,13 +118,13 @@ root and name the class or function rather than a line number, so they stay vali
 |---|---|---|---|---|
 | 8.2.1 | Feedback: gather and monitor information from production and post-production; input to risk management | Supported | `pms` app (`pms.models.Report`); `pms/services.py` (`promote`, `close`); risk register panel of flagged reports (`qms/views_risk.py`, `hazard_list`); `PMSSchedule` activities | Reports become linked QMS records. Reports stating harm or high severity are listed on the risk register and can't close without the outcome of the review. Trends are on the Analysis page. |
 | 8.2.2 | Complaint handling: receive, record, evaluate, investigate, reporting decision, correction, justification if not investigated | Supported | `pms/services.py` (`promote`, `close`); `qms/workflow.py` (`COMPLAINT`: signed justification when not investigated, reportability decision) | A post-market complaint either becomes a QMS Complaint (and closes when it does) or is closed with QA's signed justification. |
-| 8.2.3 | Reporting to regulatory authorities | Partial | `INCIDENT` workflow; `config/settings.py` (`QMS_VIGILANCE_DEADLINES`); `Record.report_due` | Reportability, deadlines and references are modelled for the MHRA only. **Phase 8:** UK, EU and US submissions. |
+| 8.2.3 | Reporting to regulatory authorities | Supported | `INCIDENT` workflow; `RegulatorySubmission` and `services.plan_submissions` (initial report per market, due from the date aware: UK and EU MDR Art. 87 2/10/15 days, FDA 21 CFR 803 5 working or 30 days), follow-up, final and trend (Art. 88) reports; `_initial_reports_submitted`, `_submissions_done`; pending deadlines on the record and dashboard | Deadline rules are settings to check against current regulations. |
 | 8.2.4 | Internal audit: programme, objectivity, records, follow-up | Supported | `AuditProgrammeItem` (device or whole QMS); `services.generate_planned_audits`; `_auditor_independent`; `_audit_findings_followed_up` | |
 | 8.2.5 | Monitoring and measurement of processes | Supported | `qms/analysis.py` (trends, CAPA ageing, audit findings, objective results, process measures); `TrendThreshold` with a CAPA when results are not achieved; PMS schedules | |
 | 8.2.6 | Monitoring and measurement of product; release only when complete; identity of the person authorising release | Supported | Release authorisation: contents verified, anomalies listed, QA signature independent of the author | |
 | 8.3.1 | Control of nonconforming product | Supported | `NONCONFORMANCE` workflow; `nc_disposition` | Segregation of physical product is out of scope. |
 | 8.3.2 | Actions before delivery, concessions | Supported | `_concession_justified`; QA signature on disposition | |
-| 8.3.3 | Actions after delivery; advisory notices | Supported | `FIELD_SAFETY` workflow (approve, issue with reference, close; signed) | |
+| 8.3.3 | Actions after delivery; advisory notices | Supported | `FIELD_SAFETY` workflow (approve, issue once each market is notified, close; signed); FSCA submissions per market (FDA 21 CFR 806 10 working days) | |
 | 8.3.4 | Rework | Supported | `nc_disposition` = rework, then the verify step | |
 | 8.4 | Analysis of data: feedback, conformity to requirements, trends of processes and product, opportunities for preventive action; suppliers; audits; service reports | Supported | `qms/analysis.py` and the Analysis page (per device and QMS-wide: post-market reports, complaints, problem reports by severity, software item and version, incidents, nonconformities, CAPA ageing, audit findings, objectives, processes); `TrendThreshold` and `services.check_thresholds` (daily; QA notified) and `raise_trend_capa`; breaches in the management review input pack | Includes nonconformities and CAPAs by supplier. Breach CAPAs prompt the EU MDR Art. 88 trend-reporting decision. |
 | 8.5.1 | Improvement | Supported | CAPA and Change Request, driven by data analysis (8.4), management review and audits | |
@@ -135,9 +135,8 @@ root and name the class or function rather than a line number, so they stay vali
 
 ## Summary
 
-- **Supported:** supplier agreements, performance and purchasing information, competence profiles and training records (4.1.5, 6.2, 7.4), analysis of data with trend thresholds that prompt a CAPA (8.2.5, 8.4, 8.5.1), process register, infrastructure maintenance and validation of software used in the QMS, production and monitoring (4.1.2, 4.1.6, 6.3, 7.5.6, 7.6), QMS-wide changes, audits and management reviews with a compiled input pack (4.1.4, 5.4.2, 5.6, 8.2.4), design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
-- **Partial or not covered**, by phase of the [implementation plan](iso13485-implementation-plan.md):
-  - Phase 8: regulatory reporting in the UK, EU and US (7.2.3, 8.2.3).
+- **Supported:** regulatory reporting in the UK, EU and US and periodic reports (7.2.3, 8.2.3, 8.3.3), supplier agreements, performance and purchasing information, competence profiles and training records (4.1.5, 6.2, 7.4), analysis of data with trend thresholds that prompt a CAPA (8.2.5, 8.4, 8.5.1), process register, infrastructure maintenance and validation of software used in the QMS, production and monitoring (4.1.2, 4.1.6, 6.3, 7.5.6, 7.6), QMS-wide changes, audits and management reviews with a compiled input pack (4.1.4, 5.4.2, 5.6, 8.2.4), design traceability (7.3.4, 7.3.6, 7.3.7), software release, transfer, identification and traceability (7.3.8, 7.5.1, 7.5.8, 7.5.9, 8.2.6), post-market feedback and complaint handling (8.2.1, 8.2.2), document control (4.2.4), records and retention (4.2.5), the technical file (4.2.3), quality objectives (5.4.1), responsibilities (5.5.1), the management representative appointment (5.5.2), management review outputs (5.6.3), design planning, inputs, review, changes and file (7.3), SOUP verification (7.4.3), risk management (7.1), internal audit (8.2.4), nonconforming product (8.3), corrective and preventive action (8.5.2, 8.5.3).
+- **Partial or not covered:** none in the application after Phases 0 to 8 of the [implementation plan](iso13485-implementation-plan.md); see the rows marked Partial for the remaining notes.
 - **Organisational:** 5.1, 6.1, 6.4, 7.2.2, 7.5.10.
 - **Excluded for a software-only device**, to justify in the quality manual: 7.5.2, 7.5.3, 7.5.4, 7.5.5, 7.5.7, 7.5.11.
 
@@ -151,9 +150,9 @@ root and name the class or function rather than a line number, so they stay vali
 | IEC 62304 5.1–5.7, 6, 8, 9 | Supported | Design records, Change Requests, Problem Reports, SOUP list with verification, release history in the technical file |
 | IEC 62304 5.8 software release (known anomalies, archive) | Supported | Software Release record; build reference and checksum identify the archived artifact |
 | UK MDR 2002 Annex I (Essential Requirements) / EU MDR Annex I (GSPR) | Supported | `ConformityRequirement` checklist per device, technical file section 4, completeness checks |
-| UK MDR 2002 vigilance and field safety corrective actions | Supported | Incident (MHRA reference and deadlines) and Field Safety Notice records; Regulatory affairs role |
+| UK MDR 2002 vigilance and field safety corrective actions | Supported | Incident and Field Safety Notice records with UK submissions to the MHRA and their deadlines; Regulatory affairs role |
 | EU MDR Art. 15 PRRC; UK Responsible Person | Supported | `Appointment` signed by top management; competence in `CompetenceRecord` |
-| EU MDR vigilance (Art. 87), trend reporting (Art. 88), PMSR / PSUR (Art. 85, 86) | Not covered | **Phases 6 and 8** |
-| FDA 21 CFR 803 medical device reporting | Not covered | **Phase 8** |
-| EN ISO 13485 Annex ZA / ZB (relationship to EU MDR / IVDR) | Partial | GSPR checklist, PRRC appointment, Basic UDI-DI and UDI-DI per release are covered; EU-specific reporting is not (Phase 8) |
+| EU MDR vigilance (Art. 87), trend reporting (Art. 88), PMSR / PSUR (Art. 85, 86) | Supported | EU submissions with Art. 87 deadlines; trend submissions and trend thresholds (Phase 6); `PERIODIC_REPORT` (PMS Report / PSUR) raised by `generate_periodic_reports` every 12 months for class IIb and III and 24 for IIa, approved independently; class III PSUR submission to the notified body |
+| FDA 21 CFR 803 medical device reporting; 21 CFR 806 corrections and removals | Supported | US submissions: 30-day and 5-working-day reports (803.50, 803.53); correction and removal reports within 10 working days (806.10) |
+| EN ISO 13485 Annex ZA / ZB (relationship to EU MDR / IVDR) | Supported | GSPR checklist, PRRC appointment, Basic UDI-DI and UDI-DI per release, EU vigilance, trend reporting and PSURs |
 | UK GDPR Art. 35 DPIA; Art. 37 DPO | Organisational | The DPIA is a controlled document; the DPO is appointed outside SAMD_QMS |

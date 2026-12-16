@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
-from qms.services import check_thresholds, generate_pms_activities, generate_planned_audits
+from qms.services import (check_thresholds, generate_periodic_reports, generate_pms_activities,
+                          generate_planned_audits)
 
 
 class Command(BaseCommand):
@@ -20,6 +21,10 @@ class Command(BaseCommand):
         for r in audits:
             self.stdout.write(f"Created {r.ref}: {r.title}")
         self.stdout.write(self.style.SUCCESS(f"{len(audits)} planned internal audits created."))
+        reports = generate_periodic_reports(horizon_days=horizon_days)
+        for r in reports:
+            self.stdout.write(f"Created {r.ref}: {r.title}")
+        self.stdout.write(self.style.SUCCESS(f"{len(reports)} periodic report(s) created."))
         breached = check_thresholds()
         for t in breached:
             self.stdout.write(f"Threshold breached: {t}")

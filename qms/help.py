@@ -105,6 +105,9 @@ PAGE_HELP = {
     "role_competence_edit": ("registers", "competence"),
     "training_record_create": ("registers", "training-records"),
     "training_record_detail": ("registers", "training-records"),
+    "submission_plan": ("records", "regulatory-submissions"),
+    "submission_create": ("records", "regulatory-submissions"),
+    "submission_submit": ("records", "regulatory-submissions"),
     "analysis": ("analysis", ""),
     "threshold_create": ("analysis", "trend-thresholds"),
     "threshold_edit": ("analysis", "trend-thresholds"),
@@ -224,6 +227,14 @@ FIELD_HELP = {
                           "one of the device's software items (listed on the device page); the "
                           "box suggests them as you type. If the device has no list yet, enter "
                           "the item's name."),
+        "report_kind": ("Report", "A PMS report (class I, EU MDR Art. 85) or a periodic safety "
+                        "update report (class IIa and above, Art. 86)."),
+        "population_estimate": ("Sales volume and population", "The volume of use and an "
+                                "estimate of the size and characteristics of the population "
+                                "using the device (Art. 86(1))."),
+        "benefit_risk_conclusion": ("Conclusion of the benefit-risk determination", "Whether "
+                                    "the benefit-risk balance is still acceptable, from the PMS "
+                                    "data of the period, and any action taken."),
         "supplier": ("Supplier", "The supplier involved, if the cause lies with a supplier's "
                      "product or service. It counts in the supplier's performance at "
                      "re-evaluation and on the analysis page."),
@@ -960,6 +971,24 @@ FIELD_HELP = {
                       "frequency or the PMS plan's trend criteria."),
         "active": ("Active", "Untick to stop checking the threshold. It stays in the history."),
     }),
+    "regulatorysubmission": ("records", "Regulatory submission fields", {
+        "market": ("Market", "The market whose authority receives the report: UK (MHRA), EU "
+                   "(competent authority, via EUDAMED) or US (FDA)."),
+        "kind": ("Kind", "Initial, follow-up, final, trend, FSCA (or correction and removal), "
+                 "periodic or other report."),
+        "authority": ("Authority", "Who receives it. Leave empty for the market's usual "
+                      "authority."),
+        "due_date": ("Due", "When it must be submitted. Leave empty for a trend report to use "
+                     "the market's default deadline."),
+        "notes": ("Notes", "Anything else worth knowing, such as what was asked for."),
+    }),
+    "submit": ("records", "Submission fields", {
+        "submitted_on": ("Submitted on", "The date the report was submitted."),
+        "reference": ("Authority reference", "The reference the authority gave, e.g. the MHRA "
+                      "or EUDAMED reference or the FDA report number."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. "
+                     "Regulatory affairs, QA or the Clinical Safety Officer sign."),
+    }),
     "login": ("getting-started", "Sign-in fields", {
         "username": ("Username", "Your {product} username, from your administrator."),
         "password": ("Password", "Your {product} password. If you use single sign-on, choose "
@@ -982,6 +1011,7 @@ FORM_GROUPS = {
     "AppointmentSignForm": "appointmentsign", "MaintenanceForm": "maintenance",
     "SoftwareValidationForm": "softwarevalidation",
     "TrainingRecordEffectivenessForm": "trainingrecordeffect",
+    "SubmitForm": "submit",
 }
 
 

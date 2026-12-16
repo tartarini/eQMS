@@ -16,6 +16,7 @@ from .quality import (Appointment, AuditProgrammeItem, CompetenceRecord, RoleCom
                       ConformityRequirement, QualityObjective, RetentionDecision)
 from .access_requests import AccessRequest  # noqa
 from .release import Deployment  # noqa
+from .vigilance import RegulatorySubmission  # noqa
 from .registers import (InfrastructureItem, MaintenanceRecord, QmsProcess,  # noqa
                         QmsSoftware, TrendThreshold)
 from .organisation import (AUTHORISED_REP as AUTHORISED_REP_ROLE,  # noqa

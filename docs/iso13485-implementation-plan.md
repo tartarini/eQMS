@@ -86,3 +86,21 @@ All three follow the existing schedule-with-overdue-flags pattern (`PMSSchedule`
 - Regulatory submissions per market, as child records of Incidents and Field Safety Notices: authority, type, due date, submitted date and reference.
 - Deadlines per jurisdiction: MHRA, EU MDR Art. 87 and FDA 21 CFR 803.
 - An EU post-market report record (PMSR for class I, PSUR for class IIa and above) whose periodicity follows the device class.
+
+## Status
+
+All phases are implemented, one stacked pull request each (merge in order):
+
+| Phase | Pull request |
+|---|---|
+| 0 Foundations | #27 |
+| 1 Post-market reports into the QMS | #28 |
+| 2 Software release and deployment | #29 |
+| 3 Design traceability | #30 |
+| 4 QMS-wide records, review programme, input pack | #31 |
+| 5 Process, infrastructure and QMS software registers | #32 |
+| 6 Analysis of data and trend thresholds | #33 |
+| 7 Suppliers and competence | #34 |
+| 8 Regulatory reporting in the UK, EU and US; PSURs | see the Phase 8 pull request |
+
+The vigilance deadline rules (`QMS_SUBMISSION_RULES`) and PSUR intervals (`QMS_PERIODIC_REPORT_MONTHS`) are settings: check them against the current regulations and your procedures. The partial rows left in the compliance matrix are met by controlled documents (quality manual, quality policy, communication plan, customer requirements) rather than application features.

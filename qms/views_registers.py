@@ -308,3 +308,58 @@ def training_record_detail(request, ref):
         "t": rec, "form": TrainingRecordEffectivenessForm(),
         "profile": RoleCompetence.objects.filter(role=rec.role).first() if rec.role else None,
         **_history(rec)})
+
+
+# --- regulatory submissions (ISO 13485 8.2.3, 7.2.3) ----------------------------------------
+
+def _record_for(request, ref):
+    from .models import Record
+    record = get_object_or_404(Record, ref=ref)
+    require_access(request, record.device)
+    return record
+
+
+@qms_member
+def submission_plan(request, ref):
+    record = _record_for(request, ref)
+    if request.method == "POST":
+        created = run(request, services.plan_submissions, record, request.user)
+        if created is not None:
+            if created is True or not created:
+                messages.info(request, "Every market already has its submission planned.")
+            else:
+                messages.success(request, f"Planned {len(created)} submission(s).")
+    return redirect("qms:record_detail", ref=ref)
+
+
+@qms_member
+def submission_create(request, ref):
+    from .forms import SubmissionForm
+    record = _record_for(request, ref)
+    form = SubmissionForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.instance.record = record
+        if run(request, services.add_submission, form.instance, request.user,
+               success="Submission added."):
+            return redirect("qms:record_detail", ref=ref)
+    return form_page(request, form, f"New regulatory submission for {record.ref}",
+                     reverse("qms:record_detail", args=[ref]),
+                     intro="A follow-up, final, trend or other report to an authority. A trend "
+                           "report with no due date gets the market's default deadline.")
+
+
+@qms_member
+def submission_submit(request, ref):
+    from .forms import SubmitForm
+    from .models import RegulatorySubmission
+    sub = get_object_or_404(RegulatorySubmission.objects.select_related("record"), ref=ref)
+    require_access(request, sub.record.device)
+    if request.method == "POST":
+        form = SubmitForm(request.POST)
+        if form.is_valid():
+            d = form.cleaned_data
+            run(request, services.record_submission, sub, request.user, d["password"],
+                d["submitted_on"], d["reference"], success="Submission signed and recorded.")
+        else:
+            messages.error(request, "Give the date submitted, the authority's reference and sign.")
+    return redirect("qms:record_detail", ref=sub.record.ref)

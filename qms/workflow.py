@@ -54,6 +54,7 @@ FIELD_SAFETY = "field_safety"              # ISO 13485 7.2.3, 8.3.3: advisory no
 # Software release (ISO 13485 7.3.8 transfer, 7.5.1 production record, 8.2.6 release
 # authorisation; IEC 62304 5.8). For a software device this is the production record.
 RELEASE = "release"
+PERIODIC_REPORT = "periodic_report"        # EU MDR Art. 85 PMS report, Art. 86 PSUR
 
 # Record types that may apply to the whole QMS rather than one device (no device): changes to
 # QMS processes (ISO 13485 4.1.4, 5.4.2), QMS-wide management reviews (5.6), audits (8.2.4) and
@@ -73,6 +74,7 @@ RECORD_TYPES = [
     (DESIGN_CONTROL, "Design Control"),
     (FIELD_SAFETY, "Field Safety Notice"),
     (RELEASE, "Software Release"),
+    (PERIODIC_REPORT, "PMS Report / PSUR"),
 ]
 
 REF_PREFIX = {
@@ -88,6 +90,7 @@ REF_PREFIX = {
     DESIGN_CONTROL: "DES",
     FIELD_SAFETY: "FSN",
     RELEASE: "REL",
+    PERIODIC_REPORT: "PSR",
 }
 
 # Dispositions of nonconforming product (ISO 13485 8.3.2). "Pending" is not a disposition.
@@ -180,6 +183,10 @@ TYPE_FIELDS = {
     ],
 }
 
+TYPE_FIELDS[PERIODIC_REPORT] = [
+    "report_kind", "period_start", "period_end", "due_date", "population_estimate",
+    "investigation_summary", "benefit_risk_conclusion", "resolution",
+]
 TYPE_FIELDS[RELEASE] = [
     "software_version", "build_reference", "artifact_checksum", "udi_di", "ifu_version",
     "verification_evidence", "known_anomalies", "resolution",
@@ -328,6 +335,55 @@ def _design_traced(record):
     return None
 
 
+def device_markets(device) -> list:
+    """The markets a device is placed on, from its classification in each framework."""
+    if device is None:
+        return []
+    return [m for field, m in (("uk_classification", "UK"), ("eu_classification", "EU"),
+                               ("us_classification", "US")) if getattr(device, field)]
+
+
+def _market_submissions(record, kind, label):
+    markets = device_markets(record.device)
+    has_mhra = bool(record.mhra_reference.strip())
+    if not markets:
+        return None if has_mhra else "'MHRA reference' must be filled in."
+    missing = [m for m in markets
+               if not record.submissions.filter(market=m, kind=kind,
+                                                submitted_on__isnull=False).exists()
+               and not (m == "UK" and has_mhra)]
+    if missing:
+        names = ", ".join("UK (a submitted UK submission or the MHRA reference)" if m == "UK"
+                          else m for m in missing)
+        return f"Record the {label} for each market the device is on. Missing: {names}."
+    return None
+
+
+def _initial_reports_submitted(record):
+    """ISO 13485 8.2.3: the serious incident is reported in every market the device is on."""
+    return _market_submissions(record, "initial", "initial report")
+
+
+def _fsca_notified(record):
+    """ISO 13485 7.2.3, 8.3.3: the field safety corrective action is notified in each market."""
+    return _market_submissions(record, "fsca", "FSCA notification")
+
+
+def _submissions_done(record):
+    pending = [s.ref for s in record.submissions.filter(submitted_on__isnull=True)]
+    if pending:
+        return f"Record or remove the pending submissions first: {', '.join(pending)}."
+    return None
+
+
+def _psur_submitted(record):
+    """EU MDR Art. 86(2): a class III PSUR is submitted to the notified body (via EUDAMED)."""
+    if record.report_kind == "psur" and record.device.eu_classification == "III" and \
+            not record.submissions.filter(market="EU", submitted_on__isnull=False).exists():
+        return "A class III PSUR must be submitted to the notified body: record the submission."
+    return None
+
+
 def _change_scope_complete(record):
     """A device change names the software item it changes; a change to the QMS itself states
     its impact on the QMS and on the devices (ISO 13485 4.1.4, 5.4.2)."""
@@ -426,14 +482,16 @@ WORKFLOWS = {
         "states": ["assessing", "reported", "follow_up", "final_report", "closed"],
         "initial": "assessing",
         "transitions": [
-            Transition("report", "Record MHRA report", ("assessing",), "reported",
-                       roles=VIGILANCE_SIGNERS, signature="Regulatory submission",
-                       required=("date_aware", "deadline_category", "mhra_reference")),
+            Transition("report", "Record the reports to the authorities", ("assessing",),
+                       "reported", roles=VIGILANCE_SIGNERS, signature="Regulatory submission",
+                       required=("date_aware", "deadline_category"),
+                       checks=(_initial_reports_submitted,)),
             Transition("follow_up", "Start follow-up", ("reported",), "follow_up"),
             Transition("final_report", "Final report submitted", ("follow_up",), "final_report",
                        required=("investigation_summary",)),
             Transition("close", "Close", ("final_report",), "closed", roles=(QA,),
-                       signature="Approval", independent=True, required=("resolution",)),
+                       signature="Approval", independent=True, required=("resolution",),
+                       checks=(_submissions_done,)),
         ],
     },
     CAPA: {
@@ -562,14 +620,32 @@ WORKFLOWS = {
                        independent=True,
                        required=("severity", "investigation_summary", "fsca_action",
                                  "fsca_recipients")),
-            Transition("issue", "Record issue and MHRA notification", ("approved",), "issued",
+            Transition("issue", "Record issue and notification of the authorities",
+                       ("approved",), "issued",
                        roles=(REGULATORY, QA), signature="Regulatory submission",
-                       required=("issued_on", "mhra_reference")),
+                       required=("issued_on",), checks=(_fsca_notified,)),
             Transition("close", "Close (action complete)", ("issued",), "closed", roles=(QA,),
                        signature="Approval", independent=True,
-                       required=("verification_evidence", "resolution")),
+                       required=("verification_evidence", "resolution"),
+                       checks=(_submissions_done,)),
             Transition("reject", "Reject (no field action)", ("draft",), "rejected",
                        roles=(REGULATORY, QA), signature="Approval", comment_required=True),
+        ],
+    },
+    # A periodic post-market report (EU MDR Art. 85 PMS report, Art. 86 PSUR), raised by the
+    # daily job at the interval the device's EU class requires.
+    PERIODIC_REPORT: {
+        "states": ["draft", "review", "closed"],
+        "initial": "draft",
+        "transitions": [
+            Transition("submit", "Submit for approval", ("draft",), "review",
+                       required=("report_kind", "period_start", "period_end",
+                                 "investigation_summary", "benefit_risk_conclusion")),
+            Transition("rework", "Send back", ("review",), "draft", roles=(QA, REGULATORY),
+                       comment_required=True),
+            Transition("approve", "Approve the report", ("review",), "closed",
+                       roles=(QA, REGULATORY), signature="Periodic report approval",
+                       independent=True, checks=(_psur_submitted, _submissions_done)),
         ],
     },
     # A software release: what was built, from which changes, how it was verified, the
