@@ -239,7 +239,8 @@ AUDITED_FIELDS = [
     "fsca_recipients", "issued_on", "audit_programme_id", "change_significance",
     "notify_regulator", "significance_rationale", "qms_impact", "device_impact",
     "review_input_pack", "build_reference", "artifact_checksum", "udi_di",
-    "ifu_version", "known_anomalies", "supplier_id",
+    "ifu_version", "known_anomalies", "supplier_id", "report_kind", "population_estimate",
+    "benefit_risk_conclusion",
 ]
 
 
@@ -396,6 +397,19 @@ class Record(models.Model):
         "Known residual anomalies", blank=True,
         help_text="Each open Problem Report not fixed in this release, and why it is acceptable "
                   "(IEC 62304 5.8.3). Write 'None' if there are none.")
+    # Periodic post-market report (EU MDR Art. 85, 86)
+    report_kind = models.CharField(
+        "Report", max_length=10, blank=True,
+        choices=[("pmsr", "PMS report (class I, EU MDR Art. 85)"),
+                 ("psur", "Periodic safety update report (class IIa and above, Art. 86)")])
+    population_estimate = models.TextField(
+        "Sales volume and population", blank=True,
+        help_text="The volume of use and an estimate of the size and characteristics of the "
+                  "population using the device (Art. 86(1)).")
+    benefit_risk_conclusion = models.TextField(
+        "Conclusion of the benefit-risk determination", blank=True,
+        help_text="Whether the benefit-risk balance is still acceptable, and any preventive or "
+                  "corrective action taken, from the analysis of PMS data in the period.")
     supplier = models.ForeignKey(
         "Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="records",
         help_text="The supplier involved, if the cause lies with a supplier's product or "
@@ -478,6 +492,13 @@ class Record(models.Model):
     def next_deadline(self):
         if self.is_locked:
             return None
+        if self.pk and self.record_type in (wf.INCIDENT, wf.FIELD_SAFETY, wf.PERIODIC_REPORT):
+            pending = self.submissions.filter(submitted_on__isnull=True,
+                                              due_date__isnull=False).order_by("due_date")
+            if pending.exists():
+                return pending.first().due_date
+        if self.record_type == wf.PERIODIC_REPORT:
+            return self.due_date
         if self.record_type == wf.INCIDENT and self.status == "assessing":
             return self.report_due
         if self.record_type == wf.CAPA and self.status == "effectiveness_check":

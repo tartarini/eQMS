@@ -857,3 +857,25 @@ class TrainingRecordEffectivenessForm(forms.Form):
     method = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}),
                              label="How effectiveness was checked")
     password = forms.CharField(**PASSWORD)
+
+
+# --- regulatory submissions (ISO 13485 8.2.3, 7.2.3) ---------------------------------------
+
+class SubmissionForm(forms.ModelForm):
+    class Meta:
+        from .models import RegulatorySubmission
+        model = RegulatorySubmission
+        fields = ["market", "kind", "authority", "due_date", "notes"]
+        widgets = {"due_date": forms.DateInput(attrs={"type": "date"}),
+                   "notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["authority"].help_text = "Leave empty for the market's usual authority."
+
+
+class SubmitForm(forms.Form):
+    submitted_on = forms.DateField(label="Submitted on",
+                                   widget=forms.DateInput(attrs={"type": "date"}))
+    reference = forms.CharField(label="Authority reference", max_length=100)
+    password = forms.CharField(**PASSWORD)

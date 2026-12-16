@@ -912,6 +912,141 @@ def check_thresholds(today: date = None) -> list:
     return newly
 
 
+def submission_due(market: str, kind: str, start: date, category: str = "") -> tuple:
+    """(due date, rule) for a report to the authority of ``market``: an incident report by its
+    deadline category, a trend or FSCA report by its kind (settings.QMS_SUBMISSION_RULES)."""
+    rules = settings.QMS_SUBMISSION_RULES.get(market, {})
+    key = category if kind in ("initial",) else kind
+    if key not in rules or start is None:
+        return None, ""
+    days, working, rule = rules[key]
+    due = start
+    if working:
+        added = 0
+        while added < days:
+            due += timedelta(days=1)
+            if due.weekday() < 5:
+                added += 1
+    else:
+        due = start + timedelta(days=days)
+    return due, rule
+
+
+SUBMISSION_KIND_FOR = {wf.INCIDENT: "initial", wf.FIELD_SAFETY: "fsca",
+                       wf.PERIODIC_REPORT: "periodic"}
+
+
+def plan_submissions(record, user) -> list:
+    """Create the reports this record needs in each market the device is on, with their
+    deadlines (ISO 13485 8.2.3, 7.2.3): an initial report per market for an Incident, an FSCA
+    notification per market for a Field Safety Notice, and an EU submission of a class III
+    PSUR. Markets already planned are skipped."""
+    from .models import RegulatorySubmission
+    errors = _device_error(user, record.device) + _role_error(user, wf.VIGILANCE_SIGNERS,
+                                                              record.device)
+    kind = SUBMISSION_KIND_FOR.get(record.record_type)
+    require(errors, kind is not None, "This record does not need regulatory submissions.")
+    require(errors, not record.is_locked, f"{record.ref} is closed.")
+    markets = wf.device_markets(record.device)
+    require(errors, bool(markets), "Set the device's classification for each market it is "
+                                   "on (UK, EU, US) first.")
+    if record.record_type == wf.INCIDENT:
+        require(errors, bool(record.date_aware and record.deadline_category),
+                "Fill in 'Date aware' and 'Deadline category' first.")
+    if record.record_type == wf.PERIODIC_REPORT:
+        markets = ["EU"] if record.device.eu_classification == "III" else []
+        require(errors, bool(markets), "Only a class III PSUR is submitted to the notified "
+                                       "body; others are kept available on request.")
+    if errors:
+        raise TransitionError(errors)
+    start = {wf.INCIDENT: record.date_aware,
+             wf.FIELD_SAFETY: record.issued_on or timezone.localdate()}.get(
+        record.record_type, timezone.localdate())
+    created = []
+    with transaction.atomic():
+        for market in markets:
+            if record.submissions.filter(market=market, kind=kind).exists():
+                continue
+            if record.record_type == wf.PERIODIC_REPORT:
+                due, rule = record.due_date, "EU MDR Art. 86(2) (via EUDAMED)"
+            else:
+                due, rule = submission_due(market, kind, start, record.deadline_category)
+            sub = RegulatorySubmission(record=record, market=market, kind=kind, due_date=due,
+                                       rule=rule)
+            sub.save(_actor=user)
+            created.append(sub)
+    return created
+
+
+def add_submission(submission, user):
+    """Add a follow-up, final, trend or other report to the record's submissions."""
+    record = submission.record
+    errors = _device_error(user, record.device) + _role_error(user, wf.VIGILANCE_SIGNERS,
+                                                              record.device)
+    require(errors, not record.is_locked, f"{record.ref} is closed.")
+    if errors:
+        raise TransitionError(errors)
+    if submission.due_date is None and submission.kind == "trend":
+        submission.due_date, submission.rule = submission_due(
+            submission.market, "trend", timezone.localdate())
+    submission.save(_actor=user)
+    return submission
+
+
+def record_submission(submission, user, secret: str, submitted_on, reference: str):
+    """Record, with a signature, that a report was submitted to the authority."""
+    record = submission.record
+    errors = _device_error(user, record.device) + _role_error(user, wf.VIGILANCE_SIGNERS,
+                                                              record.device)
+    require(errors, not submission.submitted, f"{submission.ref} is already submitted.")
+    require(errors, submitted_on is not None and submitted_on <= timezone.localdate(),
+            "Give the date it was submitted (not in the future).")
+    require(errors, bool(reference.strip()), "Give the authority's reference.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        submission.submitted_on, submission.reference = submitted_on, reference.strip()
+        sign(submission, user, secret, "Regulatory submission", to_status="submitted",
+             comment=f"{submission.authority} {submission.reference}")
+        submission.save(_via_workflow=True, _actor=user,
+                        _comment=f"Submitted {submitted_on}: {submission.reference}")
+        if submission.market == "UK" and not record.mhra_reference:
+            record.mhra_reference = submission.reference
+            record.save(_via_workflow=True)
+    return submission
+
+
+def generate_periodic_reports(today: date = None, horizon_days: int = None) -> list:
+    """Raise the next PMS Report / PSUR for each device on the EU market whose class sets a
+    period (EU MDR Art. 86: every 12 months for class IIb and III, 24 for IIa). Idempotent."""
+    from .models import Device
+    today = today or date.today()
+    horizon = timedelta(days=horizon_days if horizon_days is not None
+                        else settings.QMS_PMS_HORIZON_DAYS)
+    created = []
+    for device in Device.objects.filter(active=True, regulatory_status="on_market"):
+        months = settings.QMS_PERIODIC_REPORT_MONTHS.get(device.eu_classification, 0)
+        if not months:
+            continue
+        reports = device.records.filter(record_type=wf.PERIODIC_REPORT)
+        last = reports.exclude(period_end__isnull=True).order_by("-period_end").first()
+        if last is None:
+            end = today + horizon
+        else:
+            if last.status not in wf.TERMINAL_STATES:
+                continue
+            end = add_months(last.period_end, months)
+        if end - horizon > today or reports.filter(period_end=end).exists():
+            continue
+        created.append(Record.objects.create(
+            record_type=wf.PERIODIC_REPORT, device=device, report_kind="psur",
+            title=f"PSUR {device.code}: period to {end:%d %b %Y}",
+            period_start=add_months(end, -months) + timedelta(days=1), period_end=end,
+            due_date=end))
+    return created
+
+
 def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
     """Evaluate whether completed training was effective (ISO 13485 6.2 d)."""
     device = assignment.version.document.device

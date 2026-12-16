@@ -165,7 +165,18 @@ def record_detail(request, ref):
         "pms_reports": list(record.pms_reports.all()),
         "sites": _sites_for(record),
         "review_pack": _review_pack(record),
+        **_submissions(record),
     })
+
+
+def _submissions(record):
+    """Regulatory submissions panel for Incidents, Field Safety Notices and periodic reports."""
+    from .forms import SubmitForm
+    from .services import SUBMISSION_KIND_FOR
+    if record.record_type not in SUBMISSION_KIND_FOR:
+        return {}
+    return {"submissions": record.submissions.all(), "submit_form": SubmitForm(),
+            "show_submissions": True, "markets": wf.device_markets(record.device)}
 
 
 def _review_pack(record):

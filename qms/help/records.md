@@ -1,4 +1,4 @@
-There are twelve kinds of quality record. Each belongs to one device (or, for some, to the whole QMS), moves through fixed statuses, and the next step only becomes available once the information it needs is filled in.
+There are several kinds of quality record. Each belongs to one device (or, for some, to the whole QMS), moves through fixed statuses, and the next step only becomes available once the information it needs is filled in.
 
 | Record | Use it for | Statuses |
 | --- | --- | --- |
@@ -109,6 +109,20 @@ Post-market surveillance tasks are created automatically 30 days before they're 
 1. Open the activity and click **Start**.
 2. Record what you reviewed and found under **Investigation summary / findings**. Raise and link any Problem Report, CAPA or Change Request.
 3. **Submit for review**. QA either approves it with a signature or sends it back with a comment.
+
+## Regulatory submissions
+
+Incidents, Field Safety Notices and periodic reports show **Regulatory submissions**: the reports to the authority of each market the device is on, which come from its classification (UK, EU, US) on the device page.
+
+- **Plan for UK, EU, US** creates the reports the record needs, with deadlines: for an Incident, an initial report per market, due from the date aware by the deadline category (UK and EU MDR Art. 87: 2, 10 or 15 days; FDA 21 CFR 803: 5 working days or 30 days); for a Field Safety Notice, an FSCA notification per market (UK and EU before the action; FDA 21 CFR 806: 10 working days); for a class III PSUR, the EU submission to the notified body.
+- **Add submission** adds a follow-up, final, trend (EU MDR Art. 88) or other report.
+- **Record submission** records the date and the authority's reference, signed by Regulatory affairs, QA or the Clinical Safety Officer. The reference of a UK submission fills in the MHRA reference.
+
+An Incident can't be recorded as reported, nor a Field Safety Notice as issued, until each market has a submitted report (for the UK the MHRA reference is enough). Neither closes while a submission is pending. The earliest pending deadline shows as the record's deadline and on the dashboard when overdue. The deadlines are settings (`QMS_SUBMISSION_RULES`): check them against the current regulations and your procedures.
+
+## PMS reports and PSURs
+
+A **PMS Report / PSUR** is the periodic post-market report of EU MDR: a PSUR at least every year for class IIb and III and every two years for class IIa (Art. 86), a PMS report for class I updated when necessary (Art. 85). For each device on the market the daily job raises the next PSUR 30 days before its period ends. Fill in the summary of PMS data, the sales volume and population, and the conclusion of the benefit-risk determination, then submit it; QA or Regulatory affairs approve it with an independent signature. A class III PSUR must have its EU submission to the notified body recorded first.
 
 ## Management review inputs
 
