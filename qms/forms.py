@@ -8,7 +8,7 @@ from django.core.validators import MaxValueValidator
 
 from . import workflow as wf
 from .models import (AUTHORISED_REP_ROLE, MANUFACTURER_ROLE, OPERATOR_ROLE_LABELS,
-                     OPERATOR_ROLES, Attachment, AuditProgrammeItem, CompetenceRecord,
+                     OPERATOR_ROLES, Appointment, Attachment, AuditProgrammeItem, CompetenceRecord,
                      ConformityRequirement, Device, Document, DocumentLink, DocumentVersion,
                      Hazard, Organisation, QualityObjective, Record, RecordLink, RetentionDecision,
                      RiskControl, SoupItem, Supplier, TrainingAssignment, join_operator_roles,
@@ -640,6 +640,24 @@ class CompetenceAssessmentForm(forms.Form):
                                  label="Basis of the assessment")
     next_review = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}),
                                   label="Next review")
+    password = forms.CharField(**PASSWORD)
+
+
+class AppointmentForm(forms.ModelForm):
+    class Meta:
+        model = Appointment
+        fields = ["role", "user", "responsibilities", "effective_from"]
+        widgets = {"effective_from": forms.DateInput(attrs={"type": "date"}),
+                   "responsibilities": forms.Textarea(attrs={"rows": 5})}
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+        self.fields["user"].queryset = get_user_model().objects.filter(is_active=True) \
+            .order_by("username")
+
+
+class AppointmentSignForm(forms.Form):
     password = forms.CharField(**PASSWORD)
 
 

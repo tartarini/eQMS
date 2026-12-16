@@ -20,7 +20,7 @@ from . import conformity, services, techfile
 from . import workflow as wf
 from .forms import ConformityRequirementForm, SoupItemForm
 from .models import add_months
-from .models import (AuditProgrammeItem, CompetenceRecord, Device, DeviceMembership, Document,
+from .models import (Appointment, AuditProgrammeItem, CompetenceRecord, Device, DeviceMembership, Document,
                      Hazard, ImmutableError, QualityObjective, Record, RecordLink,
                      RetentionDecision, RiskControl, Signature, TrainingAssignment,
                      TrainingRequirement)
@@ -270,13 +270,32 @@ class RecordWorkflowTests(Base):
         self.assertEqual(meanings, {"Field safety notice approval", "Regulatory submission",
                                     "Approval"})
 
-    def test_design_verification_needs_its_results(self):
+    def test_change_needs_a_significance_decision_before_approval(self):
+        cr = self.new(wf.CHANGE_REQUEST, software_item="Scoring", impact_analysis="New threshold",
+                      risk_file_updated="yes")
+        self.step(cr, "analyse", self.eng)
+        with self.assertRaisesMessage(TransitionError, "Change significance"):
+            self.step(cr, "approve", self.qa)
+        cr.change_significance, cr.notify_regulator = "significant", "yes"
+        cr.save()
+        with self.assertRaisesMessage(TransitionError, "Significance rationale"):
+            self.step(cr, "approve", self.qa)
+        cr.significance_rationale = "Changes the clinical output: substantial change"
+        cr.save()
+        self.step(cr, "approve", self.qa)
+        self.assertEqual(cr.status, "approved")
+
+    def test_design_verification_needs_its_results_and_version(self):
         d = self.new(wf.DESIGN_CONTROL, design_element="verification",
                      acceptance_criteria="All system tests pass", investigation_summary="Run 12")
         self.step(d, "submit", self.eng)
         with self.assertRaisesMessage(TransitionError, "Verification evidence"):
             self.step(d, "approve", self.qa)
         d.verification_evidence = "STR-001"
+        d.save()
+        with self.assertRaisesMessage(TransitionError, "Software version"):
+            self.step(d, "approve", self.qa)
+        d.software_version = "1.4.0"
         d.save()
         self.step(d, "approve", self.qa)
         self.assertEqual(d.status, "closed")
@@ -363,6 +382,61 @@ class AuditProgrammeTests(Base):
 
 
 # --- competence and training effectiveness ---------------------------------------------------------
+
+class AppointmentTests(Base):
+    """ISO 13485 5.5.2: top management appoints the management representative."""
+
+    def draft(self, user, by=None):
+        return services.save_register_entry(Appointment(
+            role="management_representative", user=user, effective_from=date.today(),
+            responsibilities="Ensure QMS processes are documented; report on the QMS."),
+            by or self.qa)
+
+    def test_top_management_signs_and_nobody_signs_their_own(self):
+        appt = self.draft(self.qa)
+        self.assertEqual((appt.ref, appt.status), ("APPT-001", "draft"))
+        with self.assertRaisesMessage(TransitionError, "Requires role: Top management"):
+            services.sign_appointment(appt, self.qa2, PW)
+        own = self.draft(self.top)
+        with self.assertRaisesMessage(TransitionError, "own appointment"):
+            services.sign_appointment(own, self.top, PW)
+        services.sign_appointment(appt, self.top, PW)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, "active")
+        self.assertTrue(Signature.objects.filter(object_ref=appt.ref,
+                                                 meaning="Appointment").exists())
+        appt.responsibilities = "changed"
+        with self.assertRaises(ImmutableError):
+            appt.save()
+
+    def test_engineer_cannot_draft_an_appointment(self):
+        with self.assertRaisesMessage(TransitionError, "Requires role"):
+            self.draft(self.qa, by=self.eng)
+
+    def test_a_new_appointment_ends_the_earlier_one(self):
+        first = self.draft(self.qa)
+        services.sign_appointment(first, self.top, PW)
+        second = self.draft(self.qa2)
+        services.sign_appointment(second, self.top, PW)
+        first.refresh_from_db()
+        self.assertEqual((first.status, first.ended_on), ("ended", date.today()))
+        self.assertEqual(Appointment.objects.filter(status="active").get(), second)
+
+    def test_pages_show_who_holds_each_role(self):
+        self.client.login(username="qa", password=PW)
+        self.assertEqual(self.client.get(reverse("qms:appointment_create")).status_code, 200)
+        self.client.post(reverse("qms:appointment_create"), {
+            "role": "management_representative", "user": self.qa.pk,
+            "responsibilities": "Report on the QMS", "effective_from": "2026-12-01"})
+        appt = Appointment.objects.get()
+        self.assertContains(self.client.get(reverse("qms:appointment_list")), "Not appointed")
+        self.client.login(username="top", password=PW)
+        self.client.post(reverse("qms:appointment_detail", args=[appt.ref]), {"password": PW})
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, "active")
+        page = self.client.get(reverse("qms:appointment_list"))
+        self.assertContains(page, reverse("qms:appointment_detail", args=[appt.ref]))
+
 
 class CompetenceTests(Base):
     def test_qa_assesses_and_nobody_assesses_themselves(self):
@@ -531,7 +605,8 @@ class RegisterPageTests(Base):
     def test_pages_render_and_sign(self):
         self.client.login(username="qa", password=PW)
         for name in ["registers", "objective_list", "objective_create", "audit_programme",
-                     "programme_create", "competence_list", "competence_create", "retention"]:
+                     "programme_create", "competence_list", "competence_create", "appointment_list",
+                     "retention"]:
             self.assertEqual(self.client.get(reverse(f"qms:{name}")).status_code, 200, name)
         self.client.post(reverse("qms:objective_create"), {
             "title": "Respond to complaints", "device": self.device.pk,

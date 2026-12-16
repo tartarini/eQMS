@@ -1,0 +1,32 @@
+{% extends "qms/base.html" %}
+{% block title %}Appointments – SAMD_QMS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <h1>Appointments</h1>
+  <a class="btn" href="{% url 'qms:appointment_create' %}">New appointment</a>
+</div>
+<p class="muted small" style="max-width:760px">Organisation-wide roles that top management appoints with documented responsibilities and authority: the management representative (ISO 13485 5.5.2), the PRRC (EU MDR Art. 15) and the UK Responsible Person. An appointment takes effect when a member of top management, other than the appointee, signs it.</p>
+<div class="panel">
+<table>
+  <tr><th>Role</th><th>Held by</th><th>Since</th></tr>
+  {% for code, label, current in roles %}
+  <tr><td>{{ label }}</td>
+    <td>{% if current %}<a href="{% url 'qms:appointment_detail' current.ref %}">{{ current.user.get_full_name|default:current.user.get_username }}</a>{% else %}<span class="badge warn">Not appointed</span>{% endif %}</td>
+    <td>{{ current.effective_from|date:"d M Y"|default:"—" }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+<h2 style="margin-top:24px">All appointments</h2>
+<div class="panel">
+<table>
+  <tr><th>Ref</th><th>Role</th><th>Person</th><th>Effective from</th><th>Status</th></tr>
+  {% for a in appointments %}
+  <tr><td><a href="{% url 'qms:appointment_detail' a.ref %}">{{ a.ref }}</a></td>
+    <td class="small">{{ a.get_role_display }}</td>
+    <td>{{ a.user.get_full_name|default:a.user.get_username }}</td>
+    <td>{{ a.effective_from|date:"d M Y" }}</td>
+    <td><span class="badge {% if a.status == 'active' %}done{% elif a.status == 'draft' %}warn{% endif %}">{{ a.get_status_display }}</span>{% if a.ended_on %} <span class="small muted">{{ a.ended_on|date:"d M Y" }}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">No appointments yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

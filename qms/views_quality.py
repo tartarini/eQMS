@@ -10,10 +10,10 @@ from . import conformity, services
 from . import workflow as wf
 from .access import (accessible_devices, current_device, form_page, qms_member, require_access,
                      run, scope)
-from .forms import (AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
+from .forms import (AppointmentForm, AppointmentSignForm, AuditProgrammeItemForm, CompetenceAssessmentForm, CompetenceRecordForm,
                     ConformityRequirementForm, ObjectiveReviewForm, QualityObjectiveForm,
                     RetentionDecisionForm, TrainingEffectivenessForm)
-from .models import (AuditEvent, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
+from .models import (Appointment, AuditEvent, AuditProgrammeItem, CompetenceRecord, ConformityRequirement,
                      Device, QualityObjective, RetentionDecision, Signature, TrainingAssignment)
 
 
@@ -40,6 +40,8 @@ def registers(request):
         "competence_pending": _visible_competence(request).filter(status="pending").count(),
         "effectiveness_pending": _effectiveness_pending(request).count(),
         "retention_open": len(services.open_retention_items()),
+        "appointments_active": Appointment.objects.filter(status="active").count(),
+        "appointments_draft": Appointment.objects.filter(status="draft").count(),
         "devices": devices.filter(active=True).order_by("code"),
     })
 
@@ -222,6 +224,62 @@ def training_evaluate(request, pk):
     else:
         messages.error(request, "Choose the outcome, say how it was checked and sign.")
     return redirect("qms:competence_list")
+
+
+# --- appointments -------------------------------------------------------------------------
+
+@qms_member
+def appointment_list(request):
+    appointments = Appointment.objects.select_related("user")
+    current = {a.role: a for a in appointments if a.status == "active"}
+    return render(request, "qms/appointment_list.html", {
+        "appointments": appointments,
+        "roles": [(code, label, current.get(code)) for code, label in Appointment.ROLES],
+    })
+
+
+@qms_member
+def appointment_create(request):
+    form = AppointmentForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        obj = _save(request, form, "Appointment drafted. Top management signs it to put it in "
+                                   "effect.")
+        if obj:
+            return redirect("qms:appointment_detail", ref=obj.ref)
+    return form_page(request, form, "New appointment", reverse("qms:appointment_list"),
+                     intro="Top management appoints a management representative with documented "
+                           "responsibilities and authority (ISO 13485 5.5.2). The PRRC (EU MDR "
+                           "Art. 15) and UK Responsible Person are appointed the same way.")
+
+
+@qms_member
+def appointment_edit(request, ref):
+    obj = get_object_or_404(Appointment, ref=ref, status="draft")
+    form = AppointmentForm(request.POST or None, instance=obj, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:appointment_detail", ref=ref)
+    return form_page(request, form, f"Edit {obj.ref}",
+                     reverse("qms:appointment_detail", args=[ref]))
+
+
+@qms_member
+def appointment_detail(request, ref):
+    obj = get_object_or_404(Appointment.objects.select_related("user"), ref=ref)
+    if request.method == "POST":
+        form = AppointmentSignForm(request.POST)
+        if form.is_valid():
+            if run(request, services.sign_appointment, obj, request.user,
+                   form.cleaned_data["password"],
+                   success="Appointment signed. It is now in effect."):
+                return redirect("qms:appointment_detail", ref=ref)
+        else:
+            messages.error(request, "Enter your password or signing PIN to sign.")
+    return render(request, "qms/appointment_detail.html", {
+        "a": obj, "sign_form": AppointmentSignForm(),
+        "signatures": Signature.for_object(obj),
+        "events": AuditEvent.for_object(obj).order_by("-id"),
+    })
 
 
 # --- retention decisions -------------------------------------------------------------------

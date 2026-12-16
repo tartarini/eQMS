@@ -42,7 +42,7 @@ Roles are held **per device**: you can be QA on one device and an Engineer on an
 | QA | Everything an Engineer can, plus all approvals: closing and rejecting records, approving changes and CAPA plans, approving and releasing documents, accepting risks, approving technical files, setting training requirements; also invites people and manages the team |
 | Clinical Safety Officer | Everything an Engineer can, plus the signed clinical safety review of each hazard before QA accepts its risk (DCB0129), complaint reportability decisions and recording reports to the MHRA |
 | Regulatory affairs | Everything an Engineer can, plus complaint reportability decisions, recording reports to the MHRA, and approving and issuing field safety notices. The person responsible for regulatory compliance |
-| Top management | Everything an Engineer can, plus closing management reviews with a signature and reviewing quality objectives (ISO 13485 5.6, 5.4.1) |
+| Top management | Everything an Engineer can, plus closing management reviews with a signature, reviewing quality objectives and signing appointments such as the management representative (ISO 13485 5.6, 5.4.1, 5.5.2) |
 | Device admin | Invites people and manages the device's team and their roles. No approval powers; usually combined with another role |
 
 Things that belong to no device, such as QMS-wide procedures and suppliers, need the role on any of your devices: for example QA on any device can evaluate a supplier.
@@ -59,7 +59,7 @@ Each approval below needs your password or signing PIN. *Independent* means the 
 | QA | Record approvals and closures (most independent); CAPA plans and effectiveness; Change Requests; document versions (not the author), periodic reviews and withdrawals; risk acceptance (after the Clinical Safety Officer's review, and not by them); technical file builds (not by who generated them); route gates; supplier evaluations; competence and training effectiveness (never their own); retention decisions; quality objective reviews |
 | Clinical Safety Officer | The clinical safety review of each hazard; reportability decisions; MHRA reports; the clinical stages of the documentation route |
 | Regulatory affairs | Reportability decisions; MHRA reports; approving and issuing field safety notices |
-| Top management | Closing management reviews; quality objective reviews |
+| Top management | Closing management reviews; quality objective reviews; appointments (never their own) |
 | Device admin | Nothing |
 
 A typical change: a Problem Report is triaged, a Change Request is approved by QA, the Clinical Safety Officer reviews each affected hazard, QA accepts the residual risk, QA approves the updated documents, the team signs their training, QA closes the Change Request and Problem Report and approves the technical file build. Top management reviews the results at management review.

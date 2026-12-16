@@ -98,6 +98,14 @@ DESIGN_ELEMENTS = [
     ("validation", "Design validation"),        # 7.3.7
 ]
 
+# Significance of a design change (ISO 13485 7.3.9): its effect on safety, performance and
+# intended purpose decides whether an approved body or regulator must be told before release.
+CHANGE_SIGNIFICANCE = [
+    ("not_significant", "Not significant: no effect on safety, performance or intended purpose"),
+    ("significant", "Significant: affects safety, performance, intended purpose or the "
+                    "conformity assessment"),
+]
+
 # CAPA (ISO 13485 8.5.2 corrective, 8.5.3 preventive).
 CAPA_TYPES = [
     ("corrective", "Corrective: an actual nonconformity"),
@@ -131,7 +139,8 @@ TYPE_FIELDS = {
         "verification_evidence", "effectiveness_due", "resolution",
     ],
     CHANGE_REQUEST: [
-        "software_item", "soup_involved", "hazards", "impact_analysis", "risk_file_updated",
+        "software_item", "soup_involved", "hazards", "impact_analysis", "change_significance",
+        "notify_regulator", "significance_rationale", "risk_file_updated",
         "verification_evidence", "fix_version",
     ],
     PMS_ACTIVITY: ["due_date", "period_start", "period_end", "investigation_summary", "resolution"],
@@ -149,8 +158,8 @@ TYPE_FIELDS = {
         "resolution",
     ],
     DESIGN_CONTROL: [
-        "design_element", "software_item", "acceptance_criteria", "planned_date", "attendees",
-        "investigation_summary", "verification_evidence",
+        "design_element", "software_item", "software_version", "acceptance_criteria",
+        "planned_date", "attendees", "investigation_summary", "verification_evidence",
     ],
     FIELD_SAFETY: [
         "severity", "patient_safety_impact", "software_version", "hazards",
@@ -218,11 +227,16 @@ def _design_review_complete(record):
 
 
 def _design_vv_evidence(record):
-    """ISO 13485 7.3.6, 7.3.7: verification and validation keep records of results."""
-    if record.design_element in ("verification", "validation") and \
-            not record.verification_evidence.strip():
+    """ISO 13485 7.3.6, 7.3.7: verification and validation keep records of results, and of the
+    product version they were done on (7.3.7: the product validated is identified)."""
+    if record.design_element not in ("verification", "validation"):
+        return None
+    if not record.verification_evidence.strip():
         return ("Design verification and validation need their results: fill in "
                 "'Verification evidence' with the report or test run.")
+    if not record.software_version.strip():
+        return ("Design verification and validation need the software version they were done "
+                "on: fill in 'Software version'.")
     return None
 
 
@@ -345,7 +359,9 @@ WORKFLOWS = {
             Transition("analyse", "Start impact analysis", ("proposed",), "impact_analysis"),
             Transition("approve", "Approve change", ("impact_analysis",), "approved", roles=(QA,),
                        signature="Approval", independent=True,
-                       required=("software_item", "impact_analysis", "risk_file_updated")),
+                       required=("software_item", "impact_analysis", "change_significance",
+                                 "notify_regulator", "significance_rationale",
+                                 "risk_file_updated")),
             Transition("implement", "Mark implemented", ("approved",), "implemented"),
             Transition("verify", "Mark verified", ("implemented",), "verified",
                        required=("verification_evidence",)),

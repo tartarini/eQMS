@@ -116,7 +116,9 @@ class ProblemReportWorkflowTests(Base):
 class IndependenceTests(Base):
     def test_author_cannot_approve_own_change(self):
         cr = self.new(wf.CHANGE_REQUEST, by=self.qa, software_item="Web app",
-                      impact_analysis="Low risk", risk_file_updated="not_needed")
+                      impact_analysis="Low risk", risk_file_updated="not_needed",
+                      change_significance="not_significant", notify_regulator="no",
+                      significance_rationale="Wording change only")
         perform_transition(cr, "analyse", self.qa)
         with self.assertRaisesMessage(TransitionError, "independent"):
             perform_transition(cr, "approve", self.qa, password=PW)

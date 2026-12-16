@@ -4,6 +4,8 @@
 * ``AuditProgrammeItem`` the internal audit programme: what is audited, and how often (8.2.4)
 * ``CompetenceRecord``   competence for a role: education, training, skills, experience (6.2)
 * ``RetentionDecision``  the recorded decision when a retention period ends (4.2.4, 4.2.5)
+* ``Appointment``        organisation-wide appointments: management representative (5.5.2),
+  PRRC (EU MDR Art. 15), UK Responsible Person
 * ``ConformityRequirement`` the Essential Requirements (UK MDR 2002) or General Safety and
   Performance Requirements (EU MDR) checklist for a device's technical file
 
@@ -270,3 +272,64 @@ class ConformityRequirement(AuditedModel):
         if self.applies == "yes" and not (self.method.strip() and self.evidence.strip()):
             return "Give the method of compliance and the evidence."
         return ""
+
+
+class Appointment(AuditedModel):
+    """A named person appointed to an organisation-wide role, signed by top management.
+
+    ISO 13485 5.5.2 asks top management to appoint a management representative and document
+    their responsibilities and authority; EU MDR Art. 15 (PRRC) and the UK Responsible Person
+    are appointed the same way. An appointment takes effect when a member of top management,
+    who is not the appointee, signs it. It then ends any earlier appointment to the same role.
+    """
+    ROLES = [
+        ("management_representative", "Management representative (ISO 13485 5.5.2)"),
+        ("prrc", "Person responsible for regulatory compliance (EU MDR Art. 15)"),
+        ("uk_responsible_person", "UK Responsible Person (UK MDR 2002)"),
+    ]
+    STATUSES = [("draft", "Awaiting signature"), ("active", "In effect"), ("ended", "Ended")]
+    AUDITED = ["role", "user_id", "responsibilities", "effective_from", "status", "ended_on"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    role = models.CharField(max_length=40, choices=ROLES)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="appointments", verbose_name="Person appointed")
+    responsibilities = models.TextField(
+        "Responsibilities and authority",
+        help_text="What the person is responsible for and the authority they hold, e.g. "
+                  "ensuring QMS processes are documented, reporting on the QMS to top "
+                  "management, promoting awareness of regulatory requirements.")
+    effective_from = models.DateField("Effective from")
+    status = models.CharField(max_length=10, choices=STATUSES, default="draft", editable=False)
+    ended_on = models.DateField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["role", "-effective_from"]
+
+    def __str__(self):
+        return f"{self.ref} {self.get_role_display()}: {self.user.get_username()}"
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    @property
+    def device(self):
+        """Organisation-wide: no device, so role checks look at roles held on any device."""
+        return None
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        if old.status != "draft":
+            raise ImmutableError(f"{self.ref} is signed; appoint again with a new appointment.")
+        if old.status != self.status:
+            raise ImmutableError("An appointment takes effect only by a signature.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(Appointment, "APPT")
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)

@@ -7,6 +7,7 @@
 | Quality objectives | ISO 13485 5.4.1 | QA or Top management |
 | Internal audit programme | ISO 13485 8.2.4 | QA plans it; audits run as Internal Audit records |
 | Competence and training effectiveness | ISO 13485 6.2 | QA, never for themselves |
+| Appointments | ISO 13485 5.5.2; EU MDR Art. 15 | Top management, never their own |
 | Retention decisions | ISO 13485 4.2.4, 4.2.5 | QA |
 | Conformity checklists | UK MDR 2002 Annex I (Essential Requirements); EU MDR Annex I (GSPRs) | Edited by the device team; approved with the technical file |
 
@@ -35,6 +36,16 @@ QA assesses the record with a signature: *Competent* or *Not yet competent*. Nob
 ## Training effectiveness
 
 Signing *read and understood* shows training happened, not that it worked. Completed training appears under **Training effectiveness to evaluate** on the Competence page. QA checks it (an observed task, a short quiz, a review of records the person produced since), records how, chooses *Effective* or *Not effective* and signs. Trainees never evaluate their own training. Arrange retraining for anything not effective.
+
+## Appointments
+
+Top management appoints a **management representative** and documents their responsibilities and authority (ISO 13485 5.5.2). The **PRRC** (EU MDR Art. 15) and the **UK Responsible Person** are appointed the same way.
+
+1. QA or Top management adds the appointment: the role, the person, their responsibilities and authority, and the date it takes effect.
+2. A member of Top management who isn't the person appointed opens it and signs. Only then does it take effect.
+3. Signing ends any earlier appointment to the same role, with today's date.
+
+A signed appointment is locked. To change who holds a role or what they are responsible for, make a new appointment. The Appointments page shows who holds each role now, and flags roles nobody holds.
 
 ## Retention decisions
 
