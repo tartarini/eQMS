@@ -99,6 +99,12 @@ PAGE_HELP = {
     "competence_detail": ("registers", "competence"),
     "competence_edit": ("registers", "competence"),
     "training_evaluate": ("registers", "training-effectiveness"),
+    "agreement_create": ("suppliers", "supplier-agreements"),
+    "agreement_edit": ("suppliers", "supplier-agreements"),
+    "role_competence_create": ("registers", "competence"),
+    "role_competence_edit": ("registers", "competence"),
+    "training_record_create": ("registers", "training-records"),
+    "training_record_detail": ("registers", "training-records"),
     "analysis": ("analysis", ""),
     "threshold_create": ("analysis", "trend-thresholds"),
     "threshold_edit": ("analysis", "trend-thresholds"),
@@ -218,6 +224,9 @@ FIELD_HELP = {
                           "one of the device's software items (listed on the device page); the "
                           "box suggests them as you type. If the device has no list yet, enter "
                           "the item's name."),
+        "supplier": ("Supplier", "The supplier involved, if the cause lies with a supplier's "
+                     "product or service. It counts in the supplier's performance at "
+                     "re-evaluation and on the analysis page."),
         "soup_involved": ("SOUP involved", "The third-party library, model or service involved, "
                           "with its version, if any (for example \"OpenCV 4.10.0\"). It should be "
                           "on the SOUP list."),
@@ -486,6 +495,33 @@ FIELD_HELP = {
                                        "the dashboard."),
         "notes": ("Notes", "Anything else worth knowing, such as contract or certificate "
                   "dates."),
+        "purchasing_requirements": ("Product or service requirements", "What is bought: "
+                                    "specifications, service levels, versions, configuration "
+                                    "(ISO 13485 7.4.2 a)."),
+        "acceptance_criteria": ("Acceptance requirements", "Requirements for accepting the "
+                                "product or service, and its procedures, processes and "
+                                "equipment where relevant (7.4.2 b)."),
+        "qms_requirements": ("Supplier QMS and personnel requirements", "Certifications and "
+                             "qualifications the supplier must hold, e.g. ISO 27001, Cyber "
+                             "Essentials Plus, DSP Toolkit, ISO 13485 (7.4.2 c)."),
+        "notify_changes": ("Must notify changes", "Tick when the supplier has agreed to tell "
+                           "you about changes to the product or service before they are made "
+                           "(7.4.2 d)."),
+        "verification_method": ("Verification of purchased product", "How what is received "
+                                "is checked, proportionate to risk: release notes reviewed, "
+                                "SLA reports, penetration test results (7.4.3)."),
+    }),
+    "supplieragreement": ("suppliers", "Supplier agreement fields", {
+        "kind": ("Kind", "A quality agreement, data processing agreement, contract or service "
+                 "level agreement, or another agreement."),
+        "reference": ("Reference", "The agreement's title, number or a link to the signed "
+                      "copy."),
+        "signed_on": ("Signed on", "The date both parties signed."),
+        "expires_on": ("Expires on", "When it expires. Agreements expiring within 60 days are "
+                       "flagged; expired ones are shown in red and in the performance "
+                       "summary. Leave empty if it does not expire."),
+        "notes": ("Notes", "Anything else worth knowing, such as renewal terms."),
+        "active": ("Active", "Untick when the agreement is replaced or ended."),
     }),
     "suppliereval": ("suppliers", "Supplier evaluation fields", {
         "outcome": ("Outcome", "Approved, Conditionally approved (state the conditions in the "
@@ -733,6 +769,36 @@ FIELD_HELP = {
         "process": ("Process", "The QMS process audited, from the process register. Leave "
                     "empty for a management review."),
     }),
+    "rolecompetence": ("registers", "Role competence profile fields", {
+        "role": ("Role", "The QMS role the profile is for."),
+        "education": ("Education", "The education the role needs, e.g. a degree in a relevant "
+                      "field or registration as a clinician."),
+        "training": ("Training", "The training the role needs, e.g. internal auditor, DCB0129 "
+                     "clinical risk management, IEC 62304."),
+        "skills": ("Skills", "The skills the role needs."),
+        "experience": ("Experience", "The experience the role needs."),
+        "active": ("Active", "Untick when the role is no longer used."),
+    }),
+    "trainingrecord": ("registers", "Training record fields", {
+        "user": ("Person", "The person trained. You can record your own training; QA can "
+                 "record anyone's."),
+        "title": ("Title", "The course, session or task learned."),
+        "kind": ("Kind", "External course, on-the-job training, internal session, conference "
+                 "or self-study."),
+        "provider": ("Provider or supervisor", "Who gave the training, or who supervised the "
+                     "on-the-job training."),
+        "completed_on": ("Completed on", "The date the training was completed."),
+        "role": ("For role", "The QMS role the training is for, if any."),
+        "evidence": ("Evidence", "Where the evidence is: a certificate, a supervisor's sign-off, "
+                     "a link."),
+    }),
+    "trainingrecordeffect": ("registers", "Training effectiveness fields", {
+        "outcome": ("Outcome", "Effective or not effective."),
+        "method": ("How effectiveness was checked", "e.g. an observed task, a quiz, a review of "
+                   "records the person produced since."),
+        "password": ("Password or signing PIN", "Re-enter your password or signing PIN. QA "
+                     "signs, and not the person trained."),
+    }),
     "competencerecord": ("registers", "Competence record fields", {
         "user": ("Person", "The person whose competence is recorded."),
         "role": ("Role", "The QMS role the competence is for."),
@@ -915,6 +981,7 @@ FORM_GROUPS = {
     "TrainingEffectivenessForm": "trainingeffect", "RetentionDecisionForm": "retentiondecision",
     "AppointmentSignForm": "appointmentsign", "MaintenanceForm": "maintenance",
     "SoftwareValidationForm": "softwarevalidation",
+    "TrainingRecordEffectivenessForm": "trainingrecordeffect",
 }
 
 

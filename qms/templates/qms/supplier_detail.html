@@ -22,6 +22,28 @@
       </table>
     </div>
     <div class="panel">
+      <h2 style="margin-top:0">Purchasing information</h2>
+      <p class="small muted">ISO 13485 7.4.2 and 7.4.3. Edit the supplier to change it.</p>
+      <table>
+        <tr><th style="width:35%">Product or service requirements</th><td style="white-space:pre-wrap">{{ s.purchasing_requirements|default:"—" }}</td></tr>
+        <tr><th>Acceptance requirements</th><td style="white-space:pre-wrap">{{ s.acceptance_criteria|default:"—" }}</td></tr>
+        <tr><th>Supplier QMS and personnel requirements</th><td style="white-space:pre-wrap">{{ s.qms_requirements|default:"—" }}</td></tr>
+        <tr><th>Must notify changes</th><td>{% if s.notify_changes %}Yes{% else %}<span class="badge warn">No agreement to notify changes</span>{% endif %}</td></tr>
+        <tr><th>Verification of purchased product</th><td style="white-space:pre-wrap">{{ s.verification_method|default:"—" }}</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Agreements</h2><a class="btn secondary" href="{% url 'qms:agreement_create' s.pk %}">Add agreement</a>
+      </div>
+      <table>
+        <tr><th>Agreement</th><th>Signed</th><th>Expires</th></tr>
+        {% for a in s.agreements.all %}<tr><td><a href="{% url 'qms:agreement_edit' a.pk %}">{{ a }}</a>{% if not a.active %} <span class="badge">ended</span>{% endif %}</td><td>{{ a.signed_on|date:"d M Y" }}</td>
+          <td>{% if a.expired %}<span class="badge bad">{{ a.expires_on|date:"d M Y" }}</span>{% elif a.expiring %}<span class="badge warn">{{ a.expires_on|date:"d M Y" }}</span>{% else %}{{ a.expires_on|date:"d M Y"|default:"No expiry" }}{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3" class="muted">None recorded.</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <h2 style="margin:0">SOUP items</h2><a class="btn secondary" href="{% url 'qms:soup_create' %}?supplier={{ s.pk }}">Add SOUP item</a>
       </div>
@@ -32,7 +54,12 @@
   </div>
   <div>
     <div class="panel">
-      <h2 style="margin-top:0">Evaluate <span class="badge warn">signature</span></h2>
+      <h2 style="margin-top:0">Performance</h2>
+      <p class="small">{{ performance.text }}</p>
+      {% if performance.no_quality_agreement and s.criticality == "high" %}<p class="small"><span class="badge warn">High criticality with no quality agreement in date</span></p>{% endif %}
+      {% for r in performance.records %}<p class="small"><a href="{% url 'qms:record_detail' r.ref %}">{{ r.ref }}</a> {{ r.title }} <span class="badge">{{ r.get_status_display }}</span></p>{% endfor %}
+      <h2>Evaluate <span class="badge warn">signature</span></h2>
+      <p class="small muted">The performance summary above is added to the signed evaluation.</p>
       <form method="post" action="{% url 'qms:supplier_evaluate' s.pk %}">{% csrf_token %}{{ eval_form.as_p }}<button class="btn">Record evaluation</button></form>
     </div>
     {% include "qms/_signatures.html" %}

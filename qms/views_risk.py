@@ -183,6 +183,7 @@ def supplier_detail(request, pk):
     s = get_object_or_404(Supplier, pk=pk)
     return render(request, "qms/supplier_detail.html", {
         "s": s, "soup": s.soup_items.all(), "eval_form": SupplierEvaluationForm(),
+        "performance": services.supplier_performance(s),
         "signatures": Signature.for_object(s),
         "events": AuditEvent.for_object(s).order_by("-id"),
     })

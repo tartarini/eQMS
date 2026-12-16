@@ -342,3 +342,96 @@ class Appointment(AuditedModel):
                 self.ref = _next_ref(Appointment, "APPT")
                 return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
+
+
+class RoleCompetence(AuditedModel):
+    """The competence a QMS role requires (ISO 13485 6.2 a): education, training, skills and
+    experience. Competence records are assessed against it."""
+    AUDITED = ["role", "education", "training", "skills", "experience", "active"]
+
+    role = models.CharField(max_length=40, unique=True, choices=[(r, r) for r in wf.ROLES])
+    education = models.TextField("Education", blank=True,
+                                 help_text="e.g. a degree in a relevant field; for a Clinical "
+                                           "Safety Officer, registration as a clinician.")
+    training = models.TextField("Training", blank=True,
+                                help_text="e.g. ISO 13485 internal auditor, DCB0129 clinical "
+                                          "risk management, IEC 62304.")
+    skills = models.TextField("Skills", blank=True)
+    experience = models.TextField("Experience", blank=True,
+                                  help_text="e.g. two years in software for regulated products.")
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["role"]
+        verbose_name = "role competence profile"
+
+    def __str__(self):
+        return f"Competence required: {self.role}"
+
+    @property
+    def audit_ref(self):
+        return f"Role competence {self.role}"
+
+    @property
+    def device(self):
+        return None
+
+
+class TrainingRecord(AuditedModel):
+    """Training other than reading a controlled document: an external course, a conference,
+    on-the-job or internal training (ISO 13485 6.2 b to e), with a signed check of its
+    effectiveness by QA."""
+    KINDS = [("external", "External course or qualification"),
+             ("on_the_job", "On-the-job training"), ("internal", "Internal session"),
+             ("conference", "Conference or seminar"), ("self_study", "Self-study")]
+    EFFECTIVENESS = [("effective", "Effective"), ("not_effective", "Not effective")]
+    AUDITED = ["user_id", "title", "kind", "provider", "completed_on", "role", "evidence",
+               "effectiveness", "effectiveness_method"]
+
+    ref = models.CharField(max_length=20, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="training_records")
+    title = models.CharField(max_length=200)
+    kind = models.CharField(max_length=20, choices=KINDS)
+    provider = models.CharField(max_length=200, blank=True,
+                                help_text="Who gave the training, or who supervised it.")
+    completed_on = models.DateField()
+    role = models.CharField(max_length=40, blank=True, choices=[(r, r) for r in wf.ROLES],
+                            help_text="The role the training is for, if any.")
+    evidence = models.CharField(max_length=300, blank=True,
+                                help_text="Where the evidence is: certificate, sign-off, link.")
+    effectiveness = models.CharField(max_length=15, blank=True, choices=EFFECTIVENESS,
+                                     editable=False)
+    effectiveness_method = models.TextField(blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-completed_on", "-id"]
+
+    def __str__(self):
+        return f"{self.ref} {self.title}"
+
+    @property
+    def audit_ref(self):
+        return self.ref
+
+    @property
+    def device(self):
+        return None
+
+    def check_editable(self, old, via_workflow):
+        if old is None or via_workflow:
+            return
+        for f in ("effectiveness", "effectiveness_method"):
+            if getattr(old, f) != getattr(self, f):
+                raise ImmutableError("Effectiveness is recorded only by a signed evaluation.")
+        if old.effectiveness:
+            raise ImmutableError(f"{self.ref} has been evaluated and cannot be changed.")
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            with transaction.atomic():
+                self.ref = _next_ref(TrainingRecord, "TRN")
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)

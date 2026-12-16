@@ -145,7 +145,8 @@ TYPE_FIELDS = {
         "hazards", "mhra_reference", "investigation_summary", "resolution",
     ],
     CAPA: [
-        "capa_type", "patient_safety_impact", "hazards", "root_cause", "risk_file_updated",
+        "capa_type", "patient_safety_impact", "hazards", "supplier", "root_cause",
+        "risk_file_updated",
         "verification_evidence", "effectiveness_due", "resolution",
     ],
     CHANGE_REQUEST: [
@@ -164,8 +165,8 @@ TYPE_FIELDS = {
         "actions_raised",
     ],
     NONCONFORMANCE: [
-        "software_version", "software_item", "risk_file_updated", "investigation_summary",
-        "root_cause", "nc_disposition", "concession_justification", "verification_evidence",
+        "software_version", "software_item", "supplier", "risk_file_updated",
+        "investigation_summary", "root_cause", "nc_disposition", "concession_justification", "verification_evidence",
         "resolution",
     ],
     DESIGN_CONTROL: [

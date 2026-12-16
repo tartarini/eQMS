@@ -639,6 +639,38 @@ def risk_matrix(which="initial", device=None, hazards=None):
 
 # --- suppliers -------------------------------------------------------------------------
 
+def supplier_performance(supplier: Supplier, today: date = None) -> dict:
+    """The supplier's performance since its last evaluation (or the last 12 months): the
+    nonconformities and CAPAs that name it, and the state of its agreements (ISO 13485 7.4.1)."""
+    today = today or date.today()
+    since = supplier.last_evaluated or add_months(today, -12)
+    records = supplier.records.filter(created_at__date__gte=since)
+    ncs = records.filter(record_type=wf.NONCONFORMANCE)
+    capas = records.filter(record_type=wf.CAPA)
+    agreements = list(supplier.agreements.filter(active=True))
+    open_states = wf.TERMINAL_STATES
+    summary = {
+        "since": since,
+        "nonconformities": ncs.count(),
+        "nonconformities_open": ncs.exclude(status__in=open_states).count(),
+        "capas": capas.count(),
+        "capas_open": capas.exclude(status__in=open_states).count(),
+        "records": list(records.order_by("-created_at")[:20]),
+        "agreements": agreements,
+        "expired": [a for a in agreements if a.expired],
+        "no_quality_agreement": not any(a.kind == "quality" and not a.expired
+                                        for a in agreements),
+    }
+    summary["text"] = (
+        f"Performance since {since:%d %b %Y}: {summary['nonconformities']} nonconformities "
+        f"({summary['nonconformities_open']} open), {summary['capas']} CAPAs "
+        f"({summary['capas_open']} open); "
+        + (f"{len(summary['expired'])} agreement(s) expired; " if summary["expired"] else "")
+        + ("no quality agreement in date." if summary["no_quality_agreement"]
+           else "quality agreement in date."))
+    return summary
+
+
 def evaluate_supplier(supplier: Supplier, user, secret: str, outcome: str, notes: str):
     errors = _role_error(user, [wf.QA])
     require(errors, outcome in dict(Supplier.STATUSES) and outcome != "proposed",
@@ -647,6 +679,8 @@ def evaluate_supplier(supplier: Supplier, user, secret: str, outcome: str, notes
     _check_secret(errors, user, secret)
     if errors:
         raise TransitionError(errors)
+    performance = supplier_performance(supplier)["text"]
+    notes = f"{notes}\n\n{performance}"
     with transaction.atomic():
         old = supplier.status
         supplier.status = outcome
@@ -901,6 +935,27 @@ def evaluate_training(assignment, user, secret: str, outcome: str, method: str):
     return assignment
 
 
+def evaluate_training_record(record, user, secret: str, outcome: str, method: str):
+    """QA evaluates whether training recorded outside document training was effective
+    (ISO 13485 6.2 d). Nobody evaluates their own training."""
+    from .models import TrainingRecord
+    errors = _role_error(user, [wf.QA])
+    require(errors, record.effectiveness == "", "Effectiveness is already evaluated.")
+    require(errors, outcome in dict(TrainingRecord.EFFECTIVENESS), "Choose the outcome.")
+    require(errors, bool(method.strip()),
+            "Say how effectiveness was checked, e.g. observed task, quiz, audit of records.")
+    require(errors, record.user_id != user.pk,
+            "Needs independent sign-off: trainees do not evaluate their own training.")
+    _check_secret(errors, user, secret)
+    if errors:
+        raise TransitionError(errors)
+    with transaction.atomic():
+        record.effectiveness, record.effectiveness_method = outcome, method
+        sign(record, user, secret, "Training effectiveness", to_status=outcome, comment=method)
+        record.save(_via_workflow=True, _actor=user, _comment=method)
+    return record
+
+
 # --- retention disposition (ISO 13485 4.2.4, 4.2.5) ---------------------------------------
 
 def decide_retention(object_type: str, object_ref: str, user, secret: str, decision: str,
@@ -964,6 +1019,9 @@ REGISTER_EDITORS = {
     "InfrastructureItem": (wf.QA, wf.ENGINEER),
     "QmsSoftware": (wf.QA, wf.ENGINEER),
     "TrendThreshold": (wf.QA,),
+    "SupplierAgreement": (wf.QA,),
+    "RoleCompetence": (wf.QA, wf.TOP_MANAGEMENT),
+    "TrainingRecord": wf.ANY_ROLE,
 }
 
 
@@ -972,6 +1030,9 @@ def save_register_entry(obj, user):
     roles = REGISTER_EDITORS[type(obj).__name__]
     device = getattr(obj, "device", None)
     errors = _device_error(user, device) + _role_error(user, roles, device)
+    if type(obj).__name__ == "TrainingRecord":
+        require(errors, obj.user_id == user.pk or user_has_role(user, [wf.QA]),
+                "Only QA records training for someone else.")
     if errors:
         raise TransitionError(errors)
     obj.save(_actor=user)

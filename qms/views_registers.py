@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from . import services
+from . import workflow as wf
 from .access import form_page, qms_member, require_access, run
 from .forms import (InfrastructureItemForm, MaintenanceForm, QmsProcessForm, QmsSoftwareForm,
                     SoftwareValidationForm)
@@ -206,3 +207,104 @@ def threshold_capa(request, ref):
         if capa:
             return redirect("qms:record_detail", ref=capa.ref)
     return redirect("qms:analysis")
+
+
+# --- supplier agreements (ISO 13485 7.4) ----------------------------------------------------
+
+@qms_member
+def agreement_create(request, pk):
+    from .forms import SupplierAgreementForm
+    from .models import Supplier
+    supplier = get_object_or_404(Supplier, pk=pk)
+    form = SupplierAgreementForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.instance.supplier = supplier
+        if _save(request, form, "Agreement added."):
+            return redirect("qms:supplier_detail", pk=pk)
+    return form_page(request, form, f"New agreement with {supplier.name}",
+                     reverse("qms:supplier_detail", args=[pk]),
+                     intro="A quality agreement, data processing agreement or contract with "
+                           "the supplier, and when it expires (ISO 13485 7.4.1, 7.4.2). QA "
+                           "records agreements.")
+
+
+@qms_member
+def agreement_edit(request, pk):
+    from .forms import SupplierAgreementForm
+    from .models import SupplierAgreement
+    agreement = get_object_or_404(SupplierAgreement, pk=pk)
+    form = SupplierAgreementForm(request.POST or None, instance=agreement, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:supplier_detail", pk=agreement.supplier_id)
+    return form_page(request, form, f"Edit agreement {agreement.reference}",
+                     reverse("qms:supplier_detail", args=[agreement.supplier_id]))
+
+
+# --- competence profiles and training records (ISO 13485 6.2) -------------------------------
+
+@qms_member
+def role_competence_create(request):
+    from .forms import RoleCompetenceForm
+    form = RoleCompetenceForm(request.POST or None, user=request.user,
+                              initial={"role": request.GET.get("role")})
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Competence profile added."):
+            return redirect("qms:competence_list")
+    return form_page(request, form, "Competence required for a role",
+                     reverse("qms:competence_list"),
+                     intro="The education, training, skills and experience a QMS role needs "
+                           "(ISO 13485 6.2 a). Competence records are assessed against it. QA or "
+                           "top management maintain the profiles.")
+
+
+@qms_member
+def role_competence_edit(request, pk):
+    from .forms import RoleCompetenceForm
+    from .models import RoleCompetence
+    obj = get_object_or_404(RoleCompetence, pk=pk)
+    form = RoleCompetenceForm(request.POST or None, instance=obj, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        if _save(request, form, "Saved."):
+            return redirect("qms:competence_list")
+    return form_page(request, form, f"Competence required: {obj.role}",
+                     reverse("qms:competence_list"))
+
+
+@qms_member
+def training_record_create(request):
+    from .forms import TrainingRecordForm
+    form = TrainingRecordForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        obj = _save(request, form, "Training recorded. QA checks its effectiveness.")
+        if obj:
+            return redirect("qms:training_record_detail", ref=obj.ref)
+    return form_page(request, form, "Record training", reverse("qms:competence_list"),
+                     intro="Training other than reading a controlled document: an external "
+                           "course, a conference, on-the-job or internal training (ISO 13485 "
+                           "6.2). Record your own; QA can record anyone's.")
+
+
+@qms_member
+def training_record_detail(request, ref):
+    from .forms import TrainingRecordEffectivenessForm
+    from .models import TrainingRecord
+    rec = get_object_or_404(TrainingRecord.objects.select_related("user"), ref=ref)
+    if rec.user_id != request.user.pk and not services.user_has_role(request.user, [wf.QA]):
+        from django.http import Http404
+        raise Http404("Not found")
+    if request.method == "POST":
+        form = TrainingRecordEffectivenessForm(request.POST)
+        if form.is_valid():
+            d = form.cleaned_data
+            if run(request, services.evaluate_training_record, rec, request.user,
+                   d["password"], d["outcome"], d["method"],
+                   success="Training effectiveness signed and recorded."):
+                return redirect("qms:training_record_detail", ref=ref)
+        else:
+            messages.error(request, "Choose the outcome, say how it was checked and sign.")
+    from .models import RoleCompetence
+    return render(request, "qms/training_record_detail.html", {
+        "t": rec, "form": TrainingRecordEffectivenessForm(),
+        "profile": RoleCompetence.objects.filter(role=rec.role).first() if rec.role else None,
+        **_history(rec)})

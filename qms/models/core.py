@@ -239,7 +239,7 @@ AUDITED_FIELDS = [
     "fsca_recipients", "issued_on", "audit_programme_id", "change_significance",
     "notify_regulator", "significance_rationale", "qms_impact", "device_impact",
     "review_input_pack", "build_reference", "artifact_checksum", "udi_di",
-    "ifu_version", "known_anomalies",
+    "ifu_version", "known_anomalies", "supplier_id",
 ]
 
 
@@ -396,6 +396,10 @@ class Record(models.Model):
         "Known residual anomalies", blank=True,
         help_text="Each open Problem Report not fixed in this release, and why it is acceptable "
                   "(IEC 62304 5.8.3). Write 'None' if there are none.")
+    supplier = models.ForeignKey(
+        "Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="records",
+        help_text="The supplier involved, if the cause lies with a supplier's product or "
+                  "service. Counts towards the supplier's performance.")
 
     # CAPA type (8.5.2 corrective, 8.5.3 preventive)
     capa_type = models.CharField(

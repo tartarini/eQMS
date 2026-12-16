@@ -126,6 +126,22 @@ def breakdowns(devices, months: int = 12, today: date = None) -> dict:
             "software_version": count("software_version")[:10]}
 
 
+def by_supplier(devices, months: int = 12, today: date = None, include_qms=True) -> list:
+    """Nonconformities and CAPAs naming a supplier in the period (ISO 13485 8.4 d)."""
+    today = today or timezone.localdate()
+    begin = _months(today, months)[0]
+    qs = _records(devices, include_qms).filter(
+        record_type__in=[wf.NONCONFORMANCE, wf.CAPA], supplier__isnull=False,
+        created_at__date__gte=begin)
+    rows = Counter((r["supplier__pk"], r["supplier__name"], r["record_type"])
+                   for r in qs.values("supplier__pk", "supplier__name", "record_type"))
+    out = {}
+    for (pk, name, rtype), n in rows.items():
+        row = out.setdefault(pk, {"pk": pk, "name": name, "ncs": 0, "capas": 0})
+        row["ncs" if rtype == wf.NONCONFORMANCE else "capas"] += n
+    return sorted(out.values(), key=lambda r: -(r["ncs"] + r["capas"]))
+
+
 def capa_ageing(devices, today: date = None, include_qms=True) -> dict:
     """Open CAPAs by age, and the mean days to close CAPAs closed in the last 12 months."""
     today = today or timezone.localdate()
@@ -186,6 +202,7 @@ def dashboard(devices, device=None, today: date = None) -> dict:
         "breakdowns": breakdowns(devices, today=today),
         "capa": capa_ageing(devices, today=today, include_qms=include_qms),
         "audits": audit_findings(devices, today=today, include_qms=include_qms),
+        "suppliers": by_supplier(devices, today=today, include_qms=include_qms),
         "objectives": objectives.select_related("device"),
         "processes": QmsProcess.objects.filter(active=True).prefetch_related("objectives")
         if include_qms else [],
