@@ -50,6 +50,16 @@ class InboxQueueTests(Base):
         self.assertIn(reverse("qms:record_detail", args=[rec.ref]), mail.outbox[0].body)
         self.assertTrue(mail.outbox[0].subject.startswith("[SAMD_QMS] URGENT"))
 
+    def test_new_user_message_opens_people_not_django_admin(self):
+        # Django admin answers only through the SSH tunnel on production, so a link to it 404s.
+        newcomer = make_user("newcomer")
+        with self.captureOnCommitCallbacks(execute=True):
+            notifications.user_awaiting_access(newcomer)
+        message = Notification.objects.get(recipient=self.qa)
+        self.assertEqual(message.path, reverse("qms:people"))
+        self.client.force_login(self.qa)
+        self.assertEqual(self.client.get(message.path).status_code, 200)
+
     def test_rolled_back_change_tells_nobody(self):
         with self.assertRaises(RuntimeError):
             with transaction.atomic():

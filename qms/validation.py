@@ -661,6 +661,7 @@ REQUIREMENTS = [
      "and can open the page each one is about; nobody sees another person's notifications.", "M",
      ["test_inbox.InboxQueueTests.test_message_is_stored_per_person_and_sent_with_a_link",
       "test_inbox.InboxQueueTests.test_rolled_back_change_tells_nobody",
+      "test_inbox.InboxQueueTests.test_new_user_message_opens_people_not_django_admin",
       "test_links.SubPathLinkTests.test_a_page_link_has_the_sub_path_once",
       "test_links.SubPathLinkTests.test_invitation_and_confirmation_links_have_the_sub_path_once",
       "test_links.RootLinkTests.test_a_link_at_the_root_is_unchanged",

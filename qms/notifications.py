@@ -214,10 +214,11 @@ def user_awaiting_access(user):
                                                                       is_active=True))
     send(f"New user awaiting access: {user.get_username()}",
          f"{user.get_full_name() or user.get_username()} ({user.email or 'no email'}) signed in "
-         "with single sign-on and has no QMS role yet. Assign a role in the admin if they "
-         "should have access.",
+         "with single sign-on and has no QMS role yet. If they should have access, add them to "
+         "a device team with their roles from People.",
          admins,
-         path=reverse("admin:auth_user_change", args=[user.pk]))
+         # People, not Django admin: admin answers only through the SSH tunnel on production.
+         path=reverse("qms:people"))
 
 
 def review_reminders() -> int:
