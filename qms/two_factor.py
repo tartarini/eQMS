@@ -15,10 +15,12 @@ from django.urls import reverse
 PMS_PREFIX = "/pms/"
 # Pages anyone may open without completing a code: sign-in and sign-out, the sign-in library
 # (where authenticators are set up), health checks, the account request page and static files.
-# The surveillance registration pages are for people with no account yet.
+# The surveillance registration pages are for people with no account yet. The session keep-alive
+# (base.html) still needs a signed-in user and reveals nothing; sending it to the authenticator
+# set-up page would make that page issue a new secret behind the QR code being scanned.
 OPEN_PREFIXES = ("/login/", "/logout/", "/accounts/", "/healthz", "/request-access/",
                  "/static/", "/media/", "/pms/register/", "/pms/activation-sent/",
-                 "/pms/activate/")
+                 "/pms/activate/", "/session/keepalive/")
 
 
 class TwoFactorMiddleware:
