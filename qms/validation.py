@@ -648,6 +648,8 @@ REQUIREMENTS = [
       "test_two_factor.QmsTwoFactorTests.test_qms_user_with_an_authenticator_must_enter_a_code_each_session",
       "test_two_factor.QmsTwoFactorTests.test_qms_pages_open_once_the_code_is_completed",
       "test_two_factor.QmsTwoFactorTests.test_sign_in_and_sign_out_stay_open_without_a_code",
+      "test_two_factor.QmsTwoFactorTests.test_keepalive_does_not_replace_the_secret_being_set_up",
+      "test_two_factor.QmsTwoFactorTests.test_keepalive_still_needs_a_signed_in_user",
       "test_two_factor.QmsTwoFactorOffTests.test_qms_pages_do_not_ask_for_a_code_when_the_setting_is_off",
       "test_two_factor.SubPathTwoFactorTests.test_surveillance_pages_need_a_code_under_a_sub_path",
       "test_two_factor.RecoveryCodesPageTests.test_download_and_replace_are_buttons"],

@@ -1,4 +1,6 @@
 """Two-factor sign-in across SAMD_QMS when QMS_TWO_FACTOR is on (production)."""
+import time
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -32,6 +34,26 @@ class QmsTwoFactorTests(TestCase):
         user = end_user("qa_five")
         sign_in(self.client, user, second_factor=False)
         self.assertEqual(self.client.get(reverse("socialaccount_connections")).status_code, 200)
+
+    def test_keepalive_does_not_replace_the_secret_being_set_up(self):
+        user = end_user("qa_six")
+        sign_in(self.client, user, second_factor=False)
+        session = self.client.session  # password confirmed just now, as the set-up page asks
+        session["account_authentication_methods_user"] = str(user.pk)
+        session["account_authentication_methods"] = [
+            {"method": "password", "at": time.time(), "username": user.username,
+             "reauthenticated": True}]
+        session.save()
+        self.assertEqual(self.client.get(reverse("mfa_activate_totp")).status_code, 200)
+        secret = self.client.session["mfa.totp.secret"]
+        response = self.client.get(reverse("qms:session_keepalive"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.session["mfa.totp.secret"], secret)
+
+    def test_keepalive_still_needs_a_signed_in_user(self):
+        response = self.client.get(reverse("qms:session_keepalive"))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse("login")), response.url)
 
 
 @override_settings(QMS_TWO_FACTOR=False, FORCE_SCRIPT_NAME="/qms")
